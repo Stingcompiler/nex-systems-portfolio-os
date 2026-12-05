@@ -2,11 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
-import {
-  ArrowRight,
-  Download,
-  TriangleAlert,
-} from 'lucide-react';
+import { ArrowRight, Download, TriangleAlert } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 
@@ -15,7 +11,7 @@ import { Badge } from '@/components/ui/misc';
 import { useToast } from '@/contexts/ToastContext';
 import { ClientReplies, type ClientReply } from '@/features/dashboard/crm/client-replies';
 import { formatBytes } from '@/features/dashboard/media/media-picker';
-import { crmDateTime, REQUEST_STATUSES } from '@/features/dashboard/crm/shared';
+import { crmDateTime, REQUEST_STATUSES, requirementLabel } from '@/features/dashboard/crm/shared';
 import { api, toApiError } from '@/lib/api/client';
 import type { BadgeTone } from '@/features/dashboard/resource/types';
 
@@ -73,7 +69,15 @@ const STATUS_TONE: Record<string, BadgeTone> = {
   rejected: 'danger',
 };
 
-function Field({ label, value, dir }: { label: string; value?: string | null; dir?: 'ltr' | 'rtl' }) {
+function Field({
+  label,
+  value,
+  dir,
+}: {
+  label: string;
+  value?: string | null;
+  dir?: 'ltr' | 'rtl';
+}) {
   return (
     <div>
       <dt className="text-xs text-muted">{label}</dt>
@@ -120,9 +124,7 @@ export default function RequestDetailPage() {
   );
 
   if (isLoading) {
-    return (
-      <ListSkeleton />
-    );
+    return <ListSkeleton />;
   }
 
   if (isError || !data) {
@@ -161,9 +163,7 @@ export default function RequestDetailPage() {
       <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="num text-h2 font-semibold">
-              {data.reference_code}
-            </h1>
+            <h1 className="num text-h2 font-semibold">{data.reference_code}</h1>
             <Badge tone={STATUS_TONE[data.status] ?? 'default'}>{data.status_display}</Badge>
           </div>
           <p className="mt-1 text-sm text-muted">
@@ -222,7 +222,7 @@ export default function RequestDetailPage() {
                 <ul className="flex flex-wrap gap-1.5">
                   {activeRequirements.map((key) => (
                     <li key={key}>
-                      <Badge tone="primary">{key}</Badge>
+                      <Badge tone="primary">{requirementLabel(key)}</Badge>
                     </li>
                   ))}
                 </ul>
@@ -275,10 +275,7 @@ export default function RequestDetailPage() {
               <Field label="الهاتف" value={data.phone} dir="ltr" />
               <Field label="واتساب" value={data.whatsapp} dir="ltr" />
               <Field label="الشركة" value={data.company} />
-              <Field
-                label="الموقع"
-                value={[data.city, data.country].filter(Boolean).join('، ')}
-              />
+              <Field label="الموقع" value={[data.city, data.country].filter(Boolean).join('، ')} />
             </dl>
 
             <div className="mt-5 flex flex-col gap-2">

@@ -5,16 +5,13 @@ import { Download, KanbanSquare, List, Search } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 
-import { ListSkeleton } from '@/features/dashboard/list-skeleton';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { LeadDetailDrawer } from '@/features/dashboard/crm/lead-detail';
-import {
-  crmDate,
-  LEAD_STATUSES,
-  statusLabel,
-  statusTone,
-} from '@/features/dashboard/crm/shared';
+import { crmDate, LEAD_STATUSES, statusLabel, statusTone } from '@/features/dashboard/crm/shared';
+import { ListSkeleton } from '@/features/dashboard/list-skeleton';
+import { Pagination } from '@/features/dashboard/pagination';
+import { useDebounced } from '@/features/dashboard/use-debounced';
 import { api, toApiError } from '@/lib/api/client';
 import type { Paginated } from '@/lib/api/types';
 import { cn } from '@/lib/utils/cn';
@@ -38,9 +35,13 @@ interface Lead {
 interface KanbanColumn {
   status: string;
   status_display: string;
+  /** العدد الكامل — البطاقات المعروضة مقصوصة على حد العمود */
   count: number;
+  closed: boolean;
   leads: Lead[];
 }
+
+const PAGE_SIZE = 25;
 
 export default function LeadsPage() {
   const { can } = useAuth();
@@ -49,7 +50,10 @@ export default function LeadsPage() {
 
   const [view, setView] = useState<'kanban' | 'table'>('kanban');
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounced(search.trim());
   const [statusFilter, setStatusFilter] = useState('');
+  const [page, setPage] = useState(1);
+  const [showClosed, setShowClosed] = useState(false);
   // ?open=<id> يفتح درج العميل المحتمل مباشرة: روابط تذكير المتابعة والطلبات تصل إليه
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -68,36 +72,72 @@ export default function LeadsPage() {
   const canExport = can('crm.export_leads');
 
   const tableQuery = useQuery({
-    queryKey: ['leads', 'table', search, statusFilter],
+    queryKey: ['leads', 'table', debouncedSearch, statusFilter, page],
     enabled: view === 'table',
     queryFn: async () => {
       const { data } = await api.get<Paginated<Lead>>('/leads/', {
         params: {
-          page_size: 100,
-          ...(search ? { search } : {}),
+          page,
+          page_size: PAGE_SIZE,
+          ...(debouncedSearch ? { search: debouncedSearch } : {}),
           ...(statusFilter ? { status: statusFilter } : {}),
+        },
+      });
+      return data;
+    },
+    placeholderData: (previous) => previous,
+  });
+
+  const kanbanKey = ['leads', 'kanban', debouncedSearch, showClosed] as const;
+  const kanbanQuery = useQuery({
+    queryKey: kanbanKey,
+    enabled: view === 'kanban',
+    queryFn: async () => {
+      const { data } = await api.get<KanbanColumn[]>('/leads/kanban/', {
+        params: {
+          ...(debouncedSearch ? { search: debouncedSearch } : {}),
+          ...(showClosed ? { include_closed: 1 } : {}),
         },
       });
       return data;
     },
   });
 
-  const kanbanQuery = useQuery({
-    queryKey: ['leads', 'kanban', search],
-    enabled: view === 'kanban',
-    queryFn: async () => {
-      const { data } = await api.get<KanbanColumn[]>('/leads/kanban/', {
-        params: search ? { search } : {},
-      });
-      return data;
-    },
-  });
-
+  /**
+   * نقل البطاقة متفائل: تنتقل فورًا ثم يؤكدها الخادم، وعند الفشل تعود إلى
+   * عمودها. كانت تنتظر إعادة الجلب فتقفز البطاقة بعد ثانية.
+   */
   const moveStatus = useMutation({
     mutationFn: ({ id, status }: { id: number; status: string }) =>
       api.patch(`/leads/${id}/`, { status }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['leads'] }),
-    onError: (error) => toast.error(toApiError(error).detail),
+    onMutate: async ({ id, status }) => {
+      await queryClient.cancelQueries({ queryKey: kanbanKey });
+      const previous = queryClient.getQueryData<KanbanColumn[]>(kanbanKey);
+      if (previous) {
+        const moving = previous.flatMap((column) => column.leads).find((lead) => lead.id === id);
+        queryClient.setQueryData<KanbanColumn[]>(
+          kanbanKey,
+          previous.map((column) => {
+            const without = column.leads.filter((lead) => lead.id !== id);
+            const removed = without.length !== column.leads.length;
+            if (column.status === status && moving) {
+              return {
+                ...column,
+                count: column.count + (removed ? 0 : 1),
+                leads: [{ ...moving, status }, ...without],
+              };
+            }
+            return removed ? { ...column, count: column.count - 1, leads: without } : column;
+          }),
+        );
+      }
+      return { previous };
+    },
+    onError: (error, _variables, context) => {
+      if (context?.previous) queryClient.setQueryData(kanbanKey, context.previous);
+      toast.error(toApiError(error).detail);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['leads'] }),
   });
 
   async function exportCsv() {
@@ -161,7 +201,7 @@ export default function LeadsPage() {
         </div>
       </header>
 
-      <div className="mb-4 flex flex-wrap gap-2">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="relative min-w-56 flex-1">
           <Search
             className="pointer-events-none absolute inset-y-0 start-3 my-auto size-4 text-muted"
@@ -170,7 +210,10 @@ export default function LeadsPage() {
           <input
             type="search"
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPage(1);
+            }}
             placeholder="بحث بالاسم أو البريد أو الهاتف"
             aria-label="بحث في العملاء المحتملين"
             className="min-h-11 w-full rounded border border-border-strong bg-background ps-9 pe-3 text-sm"
@@ -179,7 +222,10 @@ export default function LeadsPage() {
         {view === 'table' ? (
           <select
             value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value)}
+            onChange={(event) => {
+              setStatusFilter(event.target.value);
+              setPage(1);
+            }}
             aria-label="تصفية بالحالة"
             className="min-h-11 rounded border border-border-strong bg-background px-3 text-sm"
           >
@@ -190,18 +236,32 @@ export default function LeadsPage() {
               </option>
             ))}
           </select>
-        ) : null}
+        ) : (
+          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 px-1 text-sm">
+            <input
+              type="checkbox"
+              checked={showClosed}
+              onChange={(event) => setShowClosed(event.target.checked)}
+              className="size-4"
+            />
+            إظهار المنتهية (مكتمل، دائم، مرفوض، مؤرشف)
+          </label>
+        )}
       </div>
 
       {view === 'kanban' ? (
         kanbanQuery.isLoading ? (
-          <Loading />
+          <ListSkeleton />
         ) : (
           <div className="flex gap-3 overflow-x-auto pb-4">
             {kanbanQuery.data?.map((column) => (
-              <div
+              <section
                 key={column.status}
-                className="flex w-72 shrink-0 flex-col rounded-lg border border-border bg-surface/60"
+                aria-label={`${column.status_display}: ${column.count}`}
+                className={cn(
+                  'flex w-72 shrink-0 flex-col rounded-lg border border-border bg-surface/60',
+                  column.closed && 'opacity-80',
+                )}
                 onDragOver={(event) => event.preventDefault()}
                 onDrop={(event) => {
                   const id = Number(event.dataTransfer.getData('text/plain'));
@@ -209,104 +269,163 @@ export default function LeadsPage() {
                 }}
               >
                 <div className="flex items-center justify-between border-b border-border p-3">
-                  <span className="text-sm font-medium">{column.status_display}</span>
+                  <h2 className="text-sm font-medium">{column.status_display}</h2>
                   <span className="rounded-full bg-surface-hover px-2 text-xs text-muted">
                     <span className="num">{column.count}</span>
                   </span>
                 </div>
-                <div className="flex flex-col gap-2 p-2">
+                <ul className="flex flex-col gap-2 p-2">
                   {column.leads.map((lead) => (
-                    <button
+                    <li
                       key={lead.id}
-                      type="button"
                       draggable
                       onDragStart={(event) =>
                         event.dataTransfer.setData('text/plain', String(lead.id))
                       }
-                      onClick={() => setSelectedId(lead.id)}
-                      className="cursor-grab rounded border border-border bg-surface p-3 text-start hover:border-primary/50"
+                      className="cursor-grab rounded border border-border bg-surface hover:border-primary/50"
                     >
-                      <p className="text-sm font-medium">{lead.name}</p>
-                      {lead.company ? (
-                        <p className="text-xs text-muted">{lead.company}</p>
-                      ) : null}
-                      <div className="mt-2 flex items-center justify-between text-xs text-muted">
-                        <span>{lead.priority_display}</span>
-                        <span>{lead.expected_budget}</span>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedId(lead.id)}
+                        className="block w-full p-3 pb-2 text-start"
+                      >
+                        <span className="block text-sm font-medium">{lead.name || '—'}</span>
+                        {lead.company ? (
+                          <span className="block text-xs text-muted">{lead.company}</span>
+                        ) : null}
+                        <span className="mt-2 flex items-center justify-between text-xs text-muted">
+                          <span>{lead.priority_display}</span>
+                          <span>{lead.expected_budget}</span>
+                        </span>
+                      </button>
+                      {/* بديل السحب للوحة المفاتيح واللمس: نقل البطاقة باختيار الحالة */}
+                      <div className="px-3 pb-3">
+                        <select
+                          value={lead.status}
+                          onChange={(event) =>
+                            moveStatus.mutate({ id: lead.id, status: event.target.value })
+                          }
+                          aria-label={`نقل ${lead.name || 'العميل المحتمل'} إلى حالة`}
+                          className="min-h-9 w-full rounded border border-border bg-background px-2 text-xs"
+                        >
+                          {LEAD_STATUSES.map((status) => (
+                            <option key={status.value} value={status.value}>
+                              نقل إلى: {status.label}
+                            </option>
+                          ))}
+                        </select>
                       </div>
-                    </button>
+                    </li>
                   ))}
                   {!column.leads.length ? (
-                    <p className="p-2 text-center text-xs text-muted">—</p>
+                    <li className="p-2 text-center text-xs text-muted">—</li>
                   ) : null}
-                </div>
-              </div>
+                </ul>
+                {column.count > column.leads.length ? (
+                  // العمود مقصوص: الباقي في الجدول بتصفية هذه الحالة
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStatusFilter(column.status);
+                      setPage(1);
+                      setView('table');
+                    }}
+                    className="m-2 mt-0 min-h-10 rounded border border-dashed border-border text-xs text-primary hover:bg-surface-hover"
+                  >
+                    عرض الكل (<span className="num">{column.count}</span>) في الجدول
+                  </button>
+                ) : null}
+              </section>
             ))}
           </div>
         )
       ) : tableQuery.isLoading ? (
-        <Loading />
+        <ListSkeleton />
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border bg-surface">
-          <table className="w-full min-w-[44rem] text-sm">
-            <thead>
-              <tr className="border-b border-border text-xs text-muted">
-                <th scope="col" className="px-4 py-3 text-start font-medium">الاسم</th>
-                <th scope="col" className="px-4 py-3 text-start font-medium">الحالة</th>
-                <th scope="col" className="px-4 py-3 text-start font-medium">المصدر</th>
-                <th scope="col" className="px-4 py-3 text-start font-medium">الأولوية</th>
-                <th scope="col" className="px-4 py-3 text-start font-medium">متابعة</th>
-                <th scope="col" className="px-4 py-3 text-start font-medium">تاريخ</th>
-              </tr>
-            </thead>
-            <tbody>
-              {tableQuery.data?.results.map((lead) => (
-                <tr
-                  key={lead.id}
-                  onClick={() => setSelectedId(lead.id)}
-                  className="cursor-pointer border-b border-border last:border-0 hover:bg-surface-hover/50"
-                >
-                  <td className="px-4 py-3">
-                    <p className="font-medium">{lead.name}</p>
-                    <p className="text-xs text-muted">{lead.company || lead.email}</p>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={cn(
-                        'inline-flex rounded-full px-2 py-0.5 text-xs',
-                        statusTone(lead.status),
-                      )}
-                    >
-                      {statusLabel(lead.status)}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-muted">{lead.source_display}</td>
-                  <td className="px-4 py-3 text-muted">{lead.priority_display}</td>
-                  <td className="px-4 py-3 text-muted">{crmDate(lead.next_follow_up_at)}</td>
-                  <td className="px-4 py-3 text-muted">{crmDate(lead.created_at)}</td>
+        <>
+          <div className="overflow-x-auto rounded-lg border border-border bg-surface">
+            <table className="w-full min-w-[44rem] text-sm">
+              <thead>
+                <tr className="border-b border-border text-xs text-muted">
+                  <th scope="col" className="px-4 py-3 text-start font-medium">
+                    الاسم
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-start font-medium">
+                    الحالة
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-start font-medium">
+                    المصدر
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-start font-medium">
+                    الأولوية
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-start font-medium">
+                    متابعة
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-start font-medium">
+                    تاريخ
+                  </th>
                 </tr>
-              ))}
-              {tableQuery.data && !tableQuery.data.results.length ? (
-                <tr>
-                  <td colSpan={6} className="px-4 py-12 text-center text-muted">
-                    لا عملاء محتملون بعد. سيظهرون هنا تلقائيًا عند وصول طلبات المشاريع.
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {tableQuery.data?.results.map((lead) => (
+                  <tr
+                    key={lead.id}
+                    onClick={() => setSelectedId(lead.id)}
+                    className="cursor-pointer border-b border-border last:border-0 hover:bg-surface-hover/50"
+                  >
+                    <td className="px-4 py-3">
+                      {/* زر حقيقي في الخلية الأولى: الصف يصله التنقل بلوحة المفاتيح */}
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setSelectedId(lead.id);
+                        }}
+                        className="text-start font-medium hover:text-primary hover:underline"
+                      >
+                        {lead.name || '—'}
+                      </button>
+                      <p className="text-xs text-muted">{lead.company || lead.email}</p>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={cn(
+                          'inline-flex rounded-full px-2 py-0.5 text-xs',
+                          statusTone(lead.status),
+                        )}
+                      >
+                        {statusLabel(lead.status)}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-muted">{lead.source_display}</td>
+                    <td className="px-4 py-3 text-muted">{lead.priority_display}</td>
+                    <td className="num px-4 py-3 text-muted">{crmDate(lead.next_follow_up_at)}</td>
+                    <td className="num px-4 py-3 text-muted">{crmDate(lead.created_at)}</td>
+                  </tr>
+                ))}
+                {tableQuery.data && !tableQuery.data.results.length ? (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-12 text-center text-muted">
+                      {debouncedSearch || statusFilter
+                        ? 'لا نتائج مطابقة.'
+                        : 'لا عملاء محتملون بعد. سيظهرون هنا تلقائيًا عند وصول طلبات المشاريع.'}
+                    </td>
+                  </tr>
+                ) : null}
+              </tbody>
+            </table>
+          </div>
+          <Pagination
+            page={tableQuery.data?.current_page ?? page}
+            totalPages={tableQuery.data?.total_pages ?? 1}
+            count={tableQuery.data?.count ?? 0}
+            onPageChange={setPage}
+          />
+        </>
       )}
 
-      {selectedId ? (
-        <LeadDetailDrawer leadId={selectedId} onClose={closeDrawer} />
-      ) : null}
+      {selectedId ? <LeadDetailDrawer leadId={selectedId} onClose={closeDrawer} /> : null}
     </div>
-  );
-}
-
-function Loading() {
-  return (
-    <ListSkeleton />
   );
 }

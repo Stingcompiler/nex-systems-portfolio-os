@@ -345,9 +345,15 @@ class ContactMessageViewSet(ClientReplyMixin, CrmBaseViewSet):
             target.save(update_fields=["status", "updated_at"])
     serializer_class = ContactMessageAdminSerializer
     filterset_fields = ["status"]
-    search_fields = ["reference_code", "legacy_reference", "name", "email", "subject"]
+    search_fields = [
+        "reference_code", "legacy_reference", "name", "email", "phone", "subject", "message",
+    ]
     ordering_fields = ["created_at"]
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+
+
+#: حد بطاقات عمود Kanban الواحد — العدد الكامل يُرسل مع العمود
+KANBAN_COLUMN_LIMIT = 50
 
 
 @extend_schema_view(
@@ -376,32 +382,59 @@ class LeadViewSet(CrmBaseViewSet):
     )
     @action(detail=False, methods=["get"], url_path="kanban")
     def kanban(self, request):
-        # الأعمدة المفتوحة فقط — المنتهية تُخفى من اللوحة النشطة
-        active_statuses = [
+        # الأعمدة المفتوحة افتراضيًا؛ ?include_closed=1 يُظهر المنتهية أيضًا
+        include_closed = request.query_params.get("include_closed") in ("1", "true")
+        statuses = [
             (value, label)
             for value, label in LeadStatus.choices
-            if value not in CLOSED_LEAD_STATUSES
+            if include_closed or value not in CLOSED_LEAD_STATUSES
         ]
-        leads = self.filter_queryset(
-            self.get_queryset().exclude(status__in=CLOSED_LEAD_STATUSES)
+        leads = self.filter_queryset(self.get_queryset()).filter(
+            status__in=[value for value, _ in statuses]
         )
-
-        grouped: dict[str, list] = {value: [] for value, _ in active_statuses}
-        for lead in leads:
-            grouped.setdefault(lead.status, []).append(lead)
-
-        columns = [
-            {
-                "status": value,
-                "status_display": label,
-                "count": len(grouped.get(value, [])),
-                "leads": LeadListSerializer(
-                    grouped.get(value, []), many=True, context={"request": request}
-                ).data,
-            }
-            for value, label in active_statuses
-        ]
+        # العمود يعرض أحدث KANBAN_COLUMN_LIMIT ويحمل عدده الكامل — كانت اللوحة
+        # تحمّل كل العملاء المحتملين في طلب واحد بلا حد
+        counts = {
+            row["status"]: row["c"]
+            for row in leads.order_by().values("status").annotate(c=Count("id"))
+        }
+        columns = []
+        for value, label in statuses:
+            column = leads.filter(status=value).order_by("-created_at")[:KANBAN_COLUMN_LIMIT]
+            columns.append(
+                {
+                    "status": value,
+                    "status_display": label,
+                    "count": counts.get(value, 0),
+                    "closed": value in CLOSED_LEAD_STATUSES,
+                    "leads": LeadListSerializer(
+                        column, many=True, context={"request": request}
+                    ).data,
+                }
+            )
         return Response(columns)
+
+    @extend_schema(summary="أعضاء الفريق الذين يمكن إسناد عميل محتمل إليهم")
+    @action(detail=False, methods=["get"], url_path="assignees")
+    def assignees(self, request):
+        from django.contrib.auth import get_user_model
+
+        from apps.accounts.roles import STAFF_ROLES
+
+        users = (
+            get_user_model()
+            .objects.filter(is_active=True)
+            .filter(Q(is_superuser=True) | Q(role__in=STAFF_ROLES))
+            .order_by("full_name", "email")
+        )
+        # المسؤول يجب أن يرى قسم العملاء أصلًا
+        return Response(
+            [
+                {"id": user.id, "name": user.full_name or user.email}
+                for user in users
+                if user.is_superuser or user.has_perm("crm.view_lead")
+            ]
+        )
 
     @extend_schema(summary="تحويل عميل محتمل إلى عميل", request=None,
                    responses={200: ClientSerializer})

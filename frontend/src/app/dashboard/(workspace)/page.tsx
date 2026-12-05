@@ -176,7 +176,9 @@ function WeeklyChart({ series }: { series: CrmBlock['weekly_requests'] }) {
   return (
     <section className="rounded-xl border border-border bg-surface p-5">
       <h2 className="mb-4 text-sm font-semibold">الطلبات الواردة — آخر 7 أيام</h2>
-      <div className="flex h-40 items-end justify-between gap-2">
+      {/* بلا items-end: الأعمدة تمتد بارتفاع الحاوية كي يكون لمسار العمود
+          (flex-1) ارتفاع تُقاس منه النسبة — مع items-end كان صفرًا فلا يظهر عمود */}
+      <div className="flex h-40 justify-between gap-2">
         {series.map((point) => {
           const height = Math.round((point.value / max) * 100);
           const day = dayFmt.format(new Date(point.date));

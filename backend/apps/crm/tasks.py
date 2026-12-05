@@ -112,10 +112,12 @@ def remind_due_follow_ups() -> int:
             title_ar=f"موعد متابعة: {follow_up.title}",
             title_en=f"Follow-up due: {follow_up.title}",
             message_ar=str(target) if target else "",
+            # لا صفحة تفاصيل للعميل المحتمل: ?open= يفتح درجه في القائمة.
+            # العميل لا درج له بعد، فالرابط إلى قائمة العملاء
             link=(
-                f"/dashboard/crm/leads/{follow_up.lead_id}"
+                f"/dashboard/crm/leads?open={follow_up.lead_id}"
                 if follow_up.lead_id
-                else f"/dashboard/crm/clients/{follow_up.client_id}"
+                else "/dashboard/crm/clients"
             ),
             recipient=follow_up.assigned_to,
             instance=follow_up,

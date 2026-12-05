@@ -126,6 +126,8 @@ export default function SettingsPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['site-settings'] });
+      // اسم الموقع وشعاره في القائمة الجانبية من مفتاح مستقل
+      queryClient.invalidateQueries({ queryKey: ['site-identity'] });
       setErrors({});
       toast.success('حُفظت الإعدادات');
     },

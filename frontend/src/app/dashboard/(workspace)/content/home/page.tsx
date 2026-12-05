@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Eye, EyeOff, GripVertical, LoaderCircle, Save } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { ListSkeleton } from '@/features/dashboard/list-skeleton';
 import { useToast } from '@/contexts/ToastContext';
@@ -102,12 +102,34 @@ export default function HomeSectionsPage() {
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
 
+  // إعادة الجلب (بعد إخفاء قسم أو حفظ نصه) تحدّث محتوى الأقسام فقط ما دام
+  // هناك ترتيب لم يُحفظ — كانت تستبدل القائمة فيضيع الترتيب بصمت
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
   useEffect(() => {
-    if (data) {
-      setOrder(data.filter((section) => !(section.key in NOT_RENDERED)));
-      setDirty(false);
+    if (!data) return;
+    const fresh = data.filter((section) => !(section.key in NOT_RENDERED));
+    if (!dirtyRef.current) {
+      setOrder(fresh);
+      return;
     }
+    setOrder((current) => {
+      const byId = new Map(fresh.map((section) => [section.id, section]));
+      const kept = current.flatMap((section) => {
+        const updated = byId.get(section.id);
+        return updated ? [updated] : [];
+      });
+      const added = fresh.filter((section) => !current.some((item) => item.id === section.id));
+      return [...kept, ...added];
+    });
   }, [data]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
 
   const reorder = useMutation({
     mutationFn: async (ids: number[]) => {

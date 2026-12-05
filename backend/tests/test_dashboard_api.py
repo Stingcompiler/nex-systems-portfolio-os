@@ -286,3 +286,43 @@ def test_audit_log_is_read_only(api_client, seeded, make_user):
     assert api_client.get(AUDIT_URL).status_code == 200
     # لا إنشاء ولا حذف على السجل
     assert api_client.post(AUDIT_URL, {}, format="json").status_code == 405
+
+
+def test_follow_ups_include_overdue_with_full_counts(api_client, seeded, make_user):
+    """المتأخرة كانت تختفي بعد منتصف الليل، والشارة لا تتجاوز 6."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.crm.models import FollowUp, Lead
+
+    lead = Lead.objects.create(name="عميل محتمل")
+    now = timezone.now()
+    FollowUp.objects.create(lead=lead, title="متأخرة", due_at=now - timedelta(days=3))
+    for index in range(7):
+        FollowUp.objects.create(
+            lead=lead, title=f"اليوم {index}", due_at=timezone.localtime(now).replace(hour=23, minute=0)
+        )
+    FollowUp.objects.create(lead=lead, title="غدًا", due_at=now + timedelta(days=2))
+
+    crm = _sections(api_client, make_user, "crm_manager")["crm"]
+    assert crm["follow_ups_due_count"] == 8
+    assert crm["follow_ups_overdue_count"] == 1
+    assert len(crm["follow_ups_today"]) == 6
+    first = crm["follow_ups_today"][0]
+    assert first["title"] == "متأخرة" and first["overdue"] is True
+    assert first["lead_id"] == lead.id
+
+
+def test_follow_up_reminder_links_to_an_existing_page(seeded, make_user):
+    from django.utils import timezone
+
+    from apps.crm.models import FollowUp, Lead
+    from apps.crm.tasks import remind_due_follow_ups
+
+    owner = make_user(email="owner@example.com", role="crm_manager")
+    lead = Lead.objects.create(name="عميل محتمل")
+    FollowUp.objects.create(lead=lead, title="اتصال", due_at=timezone.now(), assigned_to=owner)
+    assert remind_due_follow_ups() == 1
+    notification = Notification.objects.get(type=Notification.Type.FOLLOW_UP_DUE)
+    assert notification.link == f"/dashboard/crm/leads?open={lead.id}"

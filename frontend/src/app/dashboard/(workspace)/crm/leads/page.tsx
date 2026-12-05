@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, KanbanSquare, List, Search } from 'lucide-react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 
 import { ListSkeleton } from '@/features/dashboard/list-skeleton';
@@ -49,7 +50,20 @@ export default function LeadsPage() {
   const [view, setView] = useState<'kanban' | 'table'>('kanban');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  // ?open=<id> يفتح درج العميل المحتمل مباشرة: روابط تذكير المتابعة والطلبات تصل إليه
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const [selectedId, setSelectedId] = useState<number | null>(() => {
+    const open = Number(searchParams.get('open'));
+    return Number.isInteger(open) && open > 0 ? open : null;
+  });
+
+  function closeDrawer() {
+    setSelectedId(null);
+    // يُزال ?open من الرابط فلا يعود الدرج عند التحديث
+    if (searchParams.has('open')) router.replace(pathname, { scroll: false });
+  }
 
   const canExport = can('crm.export_leads');
 
@@ -285,7 +299,7 @@ export default function LeadsPage() {
       )}
 
       {selectedId ? (
-        <LeadDetailDrawer leadId={selectedId} onClose={() => setSelectedId(null)} />
+        <LeadDetailDrawer leadId={selectedId} onClose={closeDrawer} />
       ) : null}
     </div>
   );

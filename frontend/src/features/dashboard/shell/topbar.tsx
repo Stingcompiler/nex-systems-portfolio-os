@@ -4,27 +4,38 @@ import { useQuery } from '@tanstack/react-query';
 import { Bell, ExternalLink, LogOut, Menu, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import { ThemeToggle } from '@/components/layout/theme-toggle';
 import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/lib/api/client';
 import { DASHBOARD_NAV } from '@/lib/constants/dashboard-nav';
 
-/** بحث سريع يقفز إلى أقسام اللوحة — عميل بالكامل، بلا نقطة نهاية بحث. */
+/**
+ * انتقال سريع إلى أقسام اللوحة — عميل بالكامل، بلا نقطة نهاية بحث.
+ * يفتح بـ ⌘K / Ctrl+K، والأسهم تتنقّل بين النتائج (active-descendant).
+ */
 function DashboardSearch() {
-  const { can } = useAuth();
+  const { user, can } = useAuth();
   const router = useRouter();
   const listId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const [shortcut, setShortcut] = useState('⌘K');
 
+  // نفس شرط القائمة الجانبية: «النسخ الاحتياطي» للمدير العام وحده — كان
+  // يظهر هنا للجميع ثم ترفضه صفحته
+  const isSuperAdmin = Boolean(
+    user && (user.role === 'super_admin' || user.permissions.includes('*')),
+  );
   const items = useMemo(
     () =>
       DASHBOARD_NAV.flatMap((group) => group.items).filter(
-        (item) => !item.permission || can(item.permission),
+        (item) => (!item.superAdmin || isSuperAdmin) && (!item.permission || can(item.permission)),
       ),
-    [can],
+    [can, isSuperAdmin],
   );
 
   const results = useMemo(() => {
@@ -33,11 +44,28 @@ function DashboardSearch() {
     return items.filter((item) => item.label.includes(term)).slice(0, 8);
   }, [query, items]);
 
+  useEffect(() => {
+    if (!/Mac|iPhone|iPad/.test(navigator.platform)) setShortcut('Ctrl K');
+    function onKey(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        inputRef.current?.focus();
+        inputRef.current?.select();
+      }
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   function go(href: string) {
     setQuery('');
     setOpen(false);
+    inputRef.current?.blur();
     router.push(href);
   }
+
+  const expanded = open && results.length > 0;
+  const optionId = (index: number) => `${listId}-option-${index}`;
 
   return (
     <div className="relative hidden flex-1 sm:block sm:max-w-md">
@@ -46,26 +74,46 @@ function DashboardSearch() {
         aria-hidden="true"
       />
       <input
+        ref={inputRef}
         type="search"
         role="combobox"
-        aria-expanded={open && results.length > 0}
+        aria-expanded={expanded}
         aria-controls={listId}
+        aria-autocomplete="list"
+        aria-activedescendant={expanded ? optionId(active) : undefined}
         value={query}
         onChange={(event) => {
           setQuery(event.target.value);
+          setActive(0);
           setOpen(true);
         }}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         onKeyDown={(event) => {
-          if (event.key === 'Enter' && results[0]) go(results[0].href);
+          if (event.key === 'ArrowDown' && results.length) {
+            event.preventDefault();
+            setOpen(true);
+            setActive((current) => (current + 1) % results.length);
+          }
+          if (event.key === 'ArrowUp' && results.length) {
+            event.preventDefault();
+            setActive((current) => (current - 1 + results.length) % results.length);
+          }
+          if (event.key === 'Enter' && results[active]) go(results[active].href);
           if (event.key === 'Escape') setOpen(false);
         }}
-        placeholder="بحث في كل شيء…"
-        aria-label="بحث في أقسام اللوحة"
-        className="min-h-11 w-full rounded-lg border border-border bg-surface ps-9 pe-3 text-sm focus-visible:ring-2 focus-visible:ring-ring"
+        placeholder="انتقل إلى قسم…"
+        aria-label="انتقل إلى قسم في اللوحة"
+        className="min-h-11 w-full rounded-lg border border-border bg-surface ps-9 pe-14 text-sm focus-visible:ring-2 focus-visible:ring-ring"
       />
-      {open && results.length > 0 ? (
+      <kbd
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-0 end-3 my-auto h-6 rounded border border-border px-1.5 text-xs leading-6 text-muted"
+        dir="ltr"
+      >
+        {shortcut}
+      </kbd>
+      {expanded ? (
         <ul
           id={listId}
           role="listbox"
@@ -75,19 +123,24 @@ function DashboardSearch() {
           {results.map((item, index) => (
             <li
               key={item.href}
+              id={optionId(index)}
               role="option"
-              aria-selected={false}
+              aria-selected={index === active}
               className="motion-safe:animate-fade-up"
               style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}
             >
               <button
                 type="button"
+                tabIndex={-1}
                 // mousedown يسبق blur فلا يُغلق قبل التنقّل
                 onMouseDown={(event) => {
                   event.preventDefault();
                   go(item.href);
                 }}
-                className="flex min-h-11 w-full items-center px-3 text-start text-sm text-foreground hover:bg-surface-hover"
+                onMouseEnter={() => setActive(index)}
+                className={`flex min-h-11 w-full items-center px-3 text-start text-sm text-foreground ${
+                  index === active ? 'bg-surface-hover' : ''
+                }`}
               >
                 {item.label}
               </button>

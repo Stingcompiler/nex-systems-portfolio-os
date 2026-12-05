@@ -6,6 +6,8 @@ export interface DashboardNavItem {
   icon: string;
   /** الصلاحية اللازمة لرؤية العنصر — فارغ يعني متاح لكل مستخدمي اللوحة */
   permission?: string;
+  /** للمدير العام وحده (الدور أو حساب superuser) — لا صلاحية Django تقابله */
+  superAdmin?: boolean;
 }
 
 export interface DashboardNavGroup {
@@ -114,6 +116,8 @@ export const DASHBOARD_NAV: DashboardNavGroup[] = [
         permission: 'core.manage_users' },
       { href: '/dashboard/audit-logs', label: 'سجل التدقيق', icon: 'History',
         permission: 'core.view_auditlog_full' },
+      { href: '/dashboard/backups', label: 'النسخ الاحتياطي', icon: 'DatabaseBackup',
+        superAdmin: true },
     ],
   },
 ];

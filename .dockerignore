@@ -3,6 +3,7 @@
 frontend/.next
 backend/media
 backend/logs
+backend/backups
 backend/.venv
 backend/db.sqlite3
 **/__pycache__

@@ -6,6 +6,7 @@ import { Suspense, useEffect, useState, type FormEvent } from 'react';
 
 import { InstallAppButton } from '@/components/layout/install-app-button';
 import { BRAND_MARK_SRC } from '@/components/layout/site-mark';
+import { PasswordInput } from '@/components/ui/password-input';
 import { useAuth } from '@/contexts/AuthContext';
 import { fieldError, toApiError, type ApiErrorPayload } from '@/lib/api/client';
 
@@ -14,6 +15,9 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const next = searchParams.get('next') || '/dashboard';
+  // قادم من صفحة النسخ الاحتياطي بعد استعادة ناجحة
+  const restored = searchParams.get('restored');
+  const safety = searchParams.get('safety');
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -71,6 +75,24 @@ function LoginForm() {
           noValidate
           className="rounded-xl border border-border bg-surface/80 p-6 shadow-elevated backdrop-blur"
         >
+          {restored !== null && !error ? (
+            <div
+              role="status"
+              className="mb-4 rounded border border-success/40 bg-success/10 p-3 text-sm leading-relaxed"
+            >
+              <p className="font-medium">اكتملت الاستعادة.</p>
+              <p className="mt-1 text-muted">ادخل بحسابك الموجود في النسخة المستعادة.</p>
+              {safety ? (
+                <p className="mt-1 text-muted">
+                  نسخة الأمان من الوضع السابق:{' '}
+                  <span dir="ltr" className="break-all text-foreground">
+                    {safety}
+                  </span>
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+
           {error ? (
             <div
               role="alert"
@@ -93,7 +115,9 @@ function LoginForm() {
               autoComplete="username"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              aria-invalid={Boolean(fieldError(error ?? { detail: '', code: '', errors: {} }, 'email'))}
+              aria-invalid={Boolean(
+                fieldError(error ?? { detail: '', code: '', errors: {} }, 'email'),
+              )}
               aria-describedby={error ? 'email-error' : undefined}
               className="min-h-11 w-full rounded border border-border-strong bg-background px-3 text-start focus-visible:ring-2 focus-visible:ring-ring"
             />
@@ -108,10 +132,9 @@ function LoginForm() {
             <label htmlFor="password" className="mb-1.5 block text-sm font-medium">
               كلمة المرور
             </label>
-            <input
+            <PasswordInput
               id="password"
               name="password"
-              type="password"
               required
               autoComplete="current-password"
               value={password}
@@ -134,7 +157,7 @@ function LoginForm() {
           </button>
         </form>
 
-        <InstallAppButton className="mt-6" />
+        <InstallAppButton className="mt-6" showOnDesktop />
 
         <p className="mt-6 text-center text-sm text-muted">
           <a href="/ar" className="hover:text-foreground">

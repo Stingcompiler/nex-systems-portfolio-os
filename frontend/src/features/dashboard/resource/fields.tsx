@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { CircleAlert, GripVertical, ImageOff, Plus, Trash2, X } from 'lucide-react';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 
+import { PasswordInput } from '@/components/ui/password-input';
 import { MediaPickerDialog, MediaThumb, type MediaItem } from '@/features/dashboard/media/media-picker';
 import { useRelationOptions } from '@/features/dashboard/resource/use-resource';
 import type { FieldConfig, SubField } from '@/features/dashboard/resource/types';
@@ -586,6 +587,22 @@ export function ResourceField(props: FieldProps) {
             value={String(value ?? '')}
             onChange={(event) => setValue(field.name, event.target.value)}
             className={cn(INPUT, 'min-h-24 py-2')}
+          />
+        </Wrapper>
+      );
+
+    case 'password':
+      return (
+        <Wrapper id={id} label={field.label} help={field.help} required={field.required} error={error}>
+          <PasswordInput
+            id={id}
+            // كلمة مرور لحساب آخر: لا يملؤها مدير كلمات المرور بكلمة المدير نفسه
+            autoComplete="new-password"
+            placeholder={field.placeholder}
+            value={String(value ?? '')}
+            onChange={(event) => setValue(field.name, event.target.value)}
+            aria-invalid={Boolean(error)}
+            className={INPUT}
           />
         </Wrapper>
       );

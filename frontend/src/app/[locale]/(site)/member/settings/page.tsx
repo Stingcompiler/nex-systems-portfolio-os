@@ -6,6 +6,7 @@ import { useState, type FormEvent } from 'react';
 
 import { buttonClass } from '@/components/ui/button-styles';
 import { fieldClass } from '@/components/ui/field';
+import { PasswordInput } from '@/components/ui/password-input';
 import { useMember } from '@/contexts/MemberContext';
 import { useToast } from '@/contexts/ToastContext';
 import { api, fieldError, toApiError, type ApiErrorPayload } from '@/lib/api/client';
@@ -79,9 +80,8 @@ export default function MemberSettingsPage() {
             <label htmlFor={key} className="mb-1.5 block text-sm font-medium">
               {label}
             </label>
-            <input
+            <PasswordInput
               id={key}
-              type="password"
               autoComplete={key === 'current_password' ? 'current-password' : 'new-password'}
               value={pw[key]}
               onChange={(event) => setPw((c) => ({ ...c, [key]: event.target.value }))}
@@ -123,12 +123,13 @@ export default function MemberSettingsPage() {
             <label htmlFor="del_pw" className="mb-1.5 block text-sm font-medium">
               {t('confirmWithPassword')}
             </label>
-            <input
+            <PasswordInput
               id="del_pw"
-              type="password"
+              autoComplete="current-password"
               value={deletePassword}
               onChange={(event) => setDeletePassword(event.target.value)}
-              className={fieldClass({ className: 'mb-3' })}
+              className={fieldClass()}
+              wrapperClassName="mb-3"
             />
             <div className="flex gap-2">
               <button

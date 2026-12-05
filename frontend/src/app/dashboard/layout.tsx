@@ -6,6 +6,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import '@/app/globals.css';
 
 import { ServiceWorkerRegister } from '@/components/layout/sw-register';
+import { InstallPromptScript } from '@/components/layout/install-prompt-script';
 import { ThemeScript } from '@/components/layout/theme-script';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { QueryProvider } from '@/contexts/QueryProvider';
@@ -64,6 +65,7 @@ export default function DashboardRootLayout({ children }: { children: ReactNode 
     >
       <head>
         <ThemeScript />
+        <InstallPromptScript />
       </head>
       <body className="min-h-dvh bg-background text-foreground">
         <NextIntlClientProvider locale="ar" messages={dashboardMessages}>

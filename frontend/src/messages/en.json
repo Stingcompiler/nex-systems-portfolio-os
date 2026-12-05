@@ -734,6 +734,17 @@
     "androidTitle": "Install on this device",
     "androidStep1": "Open the browser menu ⋮ at the top.",
     "androidStep2": "Choose “Install app” or “Add to Home screen”.",
+    "desktopTitle": "Install on this computer",
+    "chromiumStep1": "Click the install icon at the end of the address bar (a screen with an arrow).",
+    "chromiumStep2": "Or open the browser menu ⋮ and choose “Install” (in Chrome under “Cast, save and share”, in Edge under “Apps”).",
+    "chromiumInstalled": "No install option? The app may already be installed on this computer — look for it in your apps.",
+    "safariMacStep1": "Open the “File” menu in the menu bar.",
+    "safariMacStep2": "Choose “Add to Dock”, then open the app from the Dock.",
+    "desktopUnsupported": "This browser can’t install web apps on a computer. Open this page in Chrome, Edge or Safari and install it from there.",
     "close": "Close"
+  },
+  "password": {
+    "show": "Show password",
+    "hide": "Hide password"
   }
 }

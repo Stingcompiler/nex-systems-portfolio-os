@@ -169,6 +169,13 @@ MEDIA_ROOT = BASE_DIR / "media"
 MEDIA_PROCESS_INLINE = env.bool("MEDIA_PROCESS_INLINE", default=True)
 
 MAX_UPLOAD_SIZE_MB = env.int("MAX_UPLOAD_SIZE_MB", default=10)
+
+# النسخ الاحتياطية من اللوحة (apps/core/backup.py). المجلد خارج MEDIA_ROOT
+# عمدًا: الوسائط تُخدم للعموم، والنسخة فيها بيانات العملاء وكلمات المرور المشفّرة.
+# على الخادم الخاص يُربط بمجلد دائم (deploy/vps/compose.yml) كي لا تضيع النسخ
+# مع كل نشر.
+BACKUP_DIR = env("BACKUP_DIR", default=str(BASE_DIR / "backups"))
+BACKUP_MAX_SIZE_MB = env.int("BACKUP_MAX_SIZE_MB", default=2048)
 DATA_UPLOAD_MAX_MEMORY_SIZE = MAX_UPLOAD_SIZE_MB * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
 
@@ -235,6 +242,9 @@ SIMPLE_JWT = {
     "AUTH_HEADER_TYPES": ("Bearer",),
     "USER_ID_FIELD": "id",
     "USER_ID_CLAIM": "user_id",
+    # الرمز يحمل بصمة كلمة المرور: يبطل إن تغيّرت أو إن صار رقم المستخدم
+    # لشخص آخر بعد استعادة نسخة احتياطية.
+    "CHECK_REVOKE_TOKEN": True,
     "TOKEN_TYPE_CLAIM": "token_type",
 }
 

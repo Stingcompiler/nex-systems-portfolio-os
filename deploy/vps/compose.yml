@@ -25,6 +25,10 @@ x-app: &app
   volumes:
     # الملفات المرفوعة (صور المشاريع والشعار) — كانت على قرص Render
     - media:/app/backend/media
+    # نسخ لوحة التحكم (النسخ الاحتياطي ← إنشاء/رفع/أمان قبل الاستعادة) على
+    # قرص الخادم بجانب النسخ الليلية، فتنجو من إعادة إنشاء الحاوية ويشملها
+    # أي نسخ خارج الخادم لـ /srv/backups
+    - /srv/backups/stingdev/panel:/app/backend/backups
   depends_on:
     db:
       condition: service_healthy

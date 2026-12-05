@@ -7,6 +7,7 @@ import { useState, type FormEvent } from 'react';
 
 import { buttonClass } from '@/components/ui/button-styles';
 import { fieldClass } from '@/components/ui/field';
+import { PasswordInput } from '@/components/ui/password-input';
 import { useMember } from '@/contexts/MemberContext';
 import { api, fieldError, toApiError, type ApiErrorPayload } from '@/lib/api/client';
 import { Link, useRouter } from '@/lib/i18n/navigation';
@@ -35,16 +36,27 @@ function Field({
       <label htmlFor={id} className="mb-1.5 block text-sm font-medium">
         {label}
       </label>
-      <input
-        id={id}
-        type={type}
-        dir={dir}
-        autoComplete={autoComplete}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        aria-invalid={Boolean(error)}
-        className={fieldClass()}
-      />
+      {type === 'password' ? (
+        <PasswordInput
+          id={id}
+          autoComplete={autoComplete}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          aria-invalid={Boolean(error)}
+          className={fieldClass({ invalid: Boolean(error) })}
+        />
+      ) : (
+        <input
+          id={id}
+          type={type}
+          dir={dir}
+          autoComplete={autoComplete}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          aria-invalid={Boolean(error)}
+          className={fieldClass()}
+        />
+      )}
       {error ? <p className="mt-1 text-sm text-danger">{error}</p> : null}
     </div>
   );

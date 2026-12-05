@@ -346,7 +346,7 @@ export default function LeadsPage() {
                             {waitingLabel(lead.created_at)}
                           </span>
                           {lead.source_display ? <span>{lead.source_display}</span> : null}
-                          {lead.expected_budget ? (
+                          {lead.expected_budget && lead.expected_budget !== 'غير محدد' ? (
                             <span className="num">{lead.expected_budget}</span>
                           ) : null}
                         </span>

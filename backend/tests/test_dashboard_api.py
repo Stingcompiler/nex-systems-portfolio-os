@@ -106,6 +106,26 @@ def test_crm_block_shape(api_client, seeded, make_user):
     assert isinstance(crm["follow_ups_today"], list)
 
 
+def test_crm_lead_pipeline_counts_open_stages_only(api_client, seeded, make_user):
+    from apps.crm.enums import CLOSED_LEAD_STATUSES, LeadStatus
+    from apps.crm.models import Lead
+
+    Lead.objects.create(name="أ", status=LeadStatus.NEW)
+    Lead.objects.create(name="ب", status=LeadStatus.NEW)
+    Lead.objects.create(name="ج", status=LeadStatus.NEGOTIATING)
+    Lead.objects.create(name="د", status=LeadStatus.REJECTED)
+
+    pipeline = _sections(api_client, make_user, "crm_manager")["crm"]["lead_pipeline"]
+    counts = {stage["status"]: stage["count"] for stage in pipeline}
+    # كل مرحلة مفتوحة حاضرة وبترتيب المسار، والمغلقة مستبعدة
+    assert [stage["status"] for stage in pipeline] == [
+        status.value for status in LeadStatus if status not in CLOSED_LEAD_STATUSES
+    ]
+    assert counts["new"] == 2 and counts["negotiating"] == 1 and counts["contacted"] == 0
+    assert "rejected" not in counts
+    assert all(stage["label"] for stage in pipeline)
+
+
 def test_my_posts_counts_only_own_posts(api_client, seeded, make_user):
     from apps.blog.models import Post
 
@@ -128,6 +148,10 @@ def test_dashboard_summary_checklist_reflects_data(api_client, seeded, make_user
 
     response = api_client.get(SUMMARY_URL)
     checklist = {item["key"]: item["done"] for item in response.data["site"]["checklist"]}
+    # كل بند يقود إلى مكان إصلاحه داخل اللوحة
+    assert all(
+        item["href"].startswith("/dashboard/") for item in response.data["site"]["checklist"]
+    )
 
     # المسودات موجودة بعد التهيئة، فبند «استكمال المسودات» غير مكتمل
     assert checklist["drafts"] is False

@@ -30,6 +30,8 @@ interface ChecklistItem {
   label: string;
   done: boolean;
   hint: string;
+  /** أين يُصلح البند داخل اللوحة */
+  href?: string;
 }
 
 interface CrmBlock {
@@ -53,6 +55,8 @@ interface CrmBlock {
   }[];
   follow_ups_due_count?: number;
   follow_ups_overdue_count?: number;
+  /** العملاء المحتملون المفتوحون حسب المرحلة وبترتيب المسار */
+  lead_pipeline?: { status: string; label: string; count: number }[];
 }
 
 interface MyPostsBlock {
@@ -174,7 +178,7 @@ function WeeklyChart({ series }: { series: CrmBlock['weekly_requests'] }) {
 
   return (
     <section className="rounded-xl border border-border bg-surface p-5 shadow-subtle">
-      <h2 className="mb-4 text-sm font-semibold">الطلبات الواردة أسبوعيًا</h2>
+      <h2 className="mb-4 text-sm font-semibold">الطلبات الواردة — آخر 7 أيام</h2>
       <div className="flex h-40 items-end justify-between gap-2">
         {series.map((point) => {
           const height = Math.round((point.value / max) * 100);
@@ -355,7 +359,35 @@ function CrmSection({ crm }: { crm: CrmBlock }) {
           overdue={crm.follow_ups_overdue_count ?? 0}
         />
       </div>
+      {crm.lead_pipeline ? <LeadPipeline stages={crm.lead_pipeline} /> : null}
     </section>
+  );
+}
+
+/** أين يتكدس العمل في المسار — المراحل الفارغة تبقى ظاهرة كي يُقرأ الشكل كاملًا */
+function LeadPipeline({ stages }: { stages: NonNullable<CrmBlock['lead_pipeline']> }) {
+  const total = stages.reduce((sum, stage) => sum + stage.count, 0);
+  return (
+    <div className="mt-4 rounded-xl border border-border bg-surface p-5 shadow-subtle">
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h3 className="text-sm font-semibold">
+          مسار العملاء المحتملين — <span className="num">{total}</span> مفتوح
+        </h3>
+        <Link href="/dashboard/crm/leads" className="text-xs text-primary hover:underline">
+          لوحة العملاء المحتملين
+        </Link>
+      </div>
+      <ol className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-4 lg:grid-cols-7">
+        {stages.map((stage) => (
+          <li key={stage.status} className="flex flex-col gap-1 bg-surface p-3">
+            <span className="text-xs text-muted">{stage.label}</span>
+            <span className={cn('num text-h3 font-semibold', !stage.count && 'text-muted')}>
+              {stage.count}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 
@@ -381,7 +413,7 @@ function MyPostsSection({ posts }: { posts: MyPostsBlock }) {
           label="مسودات"
           value={posts.drafts}
           icon={PenLine}
-          href="/dashboard/blog/posts"
+          href="/dashboard/blog/posts?status=draft"
         />
         <ActivityCard
           label="قيد المراجعة"
@@ -389,13 +421,13 @@ function MyPostsSection({ posts }: { posts: MyPostsBlock }) {
           tone="warning"
           delta={posts.in_review ? 'بانتظار الاعتماد' : undefined}
           icon={Clock3}
-          href="/dashboard/blog/posts"
+          href="/dashboard/blog/posts?status=in_review"
         />
         <ActivityCard
           label="مجدولة"
           value={posts.scheduled}
           icon={CalendarClock}
-          href="/dashboard/blog/posts"
+          href="/dashboard/blog/posts?status=scheduled"
         />
         <ActivityCard
           label="منشورة"
@@ -407,7 +439,7 @@ function MyPostsSection({ posts }: { posts: MyPostsBlock }) {
               : undefined
           }
           icon={Check}
-          href="/dashboard/blog/posts"
+          href="/dashboard/blog/posts?status=published"
         />
       </div>
       <div className="rounded-xl border border-border bg-surface p-5 shadow-subtle">
@@ -416,7 +448,13 @@ function MyPostsSection({ posts }: { posts: MyPostsBlock }) {
           <ul className="flex flex-col divide-y divide-border">
             {posts.recent.map((post) => (
               <li key={post.id} className="flex items-center justify-between gap-3 py-3">
-                <span className="truncate-line min-w-0 text-sm font-medium">{post.title}</span>
+                {/* يفتح نموذج المقال مباشرة في القائمة */}
+                <Link
+                  href={`/dashboard/blog/posts?edit=${encodeURIComponent(post.slug)}`}
+                  className="truncate-line min-w-0 text-sm font-medium hover:text-primary hover:underline"
+                >
+                  {post.title}
+                </Link>
                 <span className="flex shrink-0 items-center gap-3">
                   <Badge
                     tone={
@@ -578,9 +616,15 @@ function SiteSection({ site }: { site: NonNullable<Summary['site']> }) {
               <CircleDashed className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden="true" />
             )}
             <div className="min-w-0">
-              <p className={cn('text-sm', entry.done && 'text-muted line-through')}>
-                {entry.label}
-              </p>
+              {entry.href && !entry.done ? (
+                <Link href={entry.href} className="text-sm hover:text-primary hover:underline">
+                  {entry.label}
+                </Link>
+              ) : (
+                <p className={cn('text-sm', entry.done && 'text-muted line-through')}>
+                  {entry.label}
+                </p>
+              )}
               {!entry.done && entry.hint ? (
                 <p className="mt-0.5 text-xs text-muted">{entry.hint}</p>
               ) : null}

@@ -4,6 +4,7 @@ import {
   ArrowDown,
   ArrowUp,
   ChevronLeft,
+  ExternalLink,
   Eye,
   EyeOff,
   LoaderCircle,
@@ -42,6 +43,45 @@ function useDebounced<T>(value: T, delay = 350): T {
   return debounced;
 }
 
+/** مفاتيح الرابط التي تخص صفحات تحمل القائمة (تبويب الصفحة) — تُحفظ كما هي. */
+const FOREIGN_PARAMS = ['section', 'tab'];
+
+interface ListState {
+  page: number;
+  search: string;
+  filters: Record<string, string>;
+  ordering?: string;
+}
+
+/**
+ * حالة القائمة من الرابط أولًا ثم من الجلسة: الرابط يُنسخ ويُرسل
+ * (`/dashboard/blog/posts?status=in_review`) وتفتحه بطاقات النظرة العامة
+ * مفلترًا، والجلسة تحفظ موضع من عاد من صفحة أخرى بلا رابط.
+ * `list` يميّز قائمة عن أخرى في الصفحات ذات التبويبات (التصنيفات والوسوم).
+ */
+function readListState(config: ResourceConfig, stateKey: string): ListState | null {
+  if (typeof window === 'undefined') return null;
+  const url = new URLSearchParams(window.location.search);
+  const owner = url.get('list');
+  const filterNames = config.filters?.map((filter) => filter.name) ?? [];
+  const ownKeys = ['q', 'page', 'ordering', ...filterNames];
+  if ((!owner || owner === config.key) && ownKeys.some((key) => url.has(key))) {
+    return {
+      page: Math.max(1, Number(url.get('page')) || 1),
+      search: url.get('q') ?? '',
+      ordering: url.get('ordering') ?? '',
+      filters: Object.fromEntries(
+        filterNames.filter((name) => url.get(name)).map((name) => [name, url.get(name)!]),
+      ),
+    };
+  }
+  try {
+    return JSON.parse(sessionStorage.getItem(stateKey) ?? 'null') as ListState | null;
+  } catch {
+    return null;
+  }
+}
+
 function Cell({
   column,
   row,
@@ -58,9 +98,7 @@ function Cell({
   switch (column.type) {
     // [بند 4] نبرات Badge الدلالية بدل bg-success/15 المكتوبة يدويًا
     case 'boolean':
-      return (
-        <Badge tone={value ? 'success' : 'default'}>{value ? t('yes') : t('no')}</Badge>
-      );
+      return <Badge tone={value ? 'success' : 'default'}>{value ? t('yes') : t('no')}</Badge>;
 
     case 'badge':
       return value ? (
@@ -78,11 +116,7 @@ function Cell({
         return <span className="text-muted">—</span>;
       }
       const key = String(value);
-      return (
-        <Badge tone={column.tones?.[key] ?? 'default'}>
-          {column.map?.[key] ?? key}
-        </Badge>
-      );
+      return <Badge tone={column.tones?.[key] ?? 'default'}>{column.map?.[key] ?? key}</Badge>;
     }
 
     // [بند 6 من دليل RTL] الأرقام والتواريخ معزولة اتجاهيًا
@@ -136,18 +170,7 @@ export function ResourcePage({ config }: { config: ResourceConfig }) {
   // §7: الرجوع إلى القائمة يحفظ البحث والفلاتر والصفحة — محفوظة لهذه الجلسة
   // في المتصفح لكل مورد، فالعودة من صفحة أخرى لا تعيد المستخدم إلى البداية
   const stateKey = `resource-list:${config.key}`;
-  const saved = useMemo(() => {
-    try {
-      return JSON.parse(sessionStorage.getItem(stateKey) ?? 'null') as {
-        page: number;
-        search: string;
-        filters: Record<string, string>;
-        ordering?: string;
-      } | null;
-    } catch {
-      return null;
-    }
-  }, [stateKey]);
+  const saved = useMemo(() => readListState(config, stateKey), [config, stateKey]);
   const [page, setPage] = useState(saved?.page ?? 1);
   const [searchInput, setSearchInput] = useState(saved?.search ?? '');
   const [filters, setFilters] = useState<Record<string, string>>(saved?.filters ?? {});
@@ -235,9 +258,50 @@ export function ResourcePage({ config }: { config: ResourceConfig }) {
 
   useEffect(() => {
     try {
-      sessionStorage.setItem(stateKey, JSON.stringify({ page, search: searchInput, filters, ordering }));
+      sessionStorage.setItem(
+        stateKey,
+        JSON.stringify({ page, search: searchInput, filters, ordering }),
+      );
     } catch {}
   }, [stateKey, page, searchInput, filters, ordering]);
+
+  // ?edit=<المعرّف> يفتح نموذج العنصر مباشرة (روابط «آخر ما عملت عليه» في النظرة
+  // العامة). بعد التركيب لا أثناءه: النموذج حوار لا يُرسم في الخادم
+  const mountPath = useRef<string | null>(null);
+  useEffect(() => {
+    mountPath.current = window.location.pathname;
+    const url = new URLSearchParams(window.location.search);
+    const target = url.get('edit');
+    const owner = url.get('list');
+    if (target && (!owner || owner === config.key)) {
+      setEditingId(config.identifier === 'slug' ? target : Number(target) || target);
+      setFormOpen(true);
+    }
+  }, [config.key, config.identifier]);
+
+  // الحالة تُكتب في الرابط بلا تنقّل (replaceState): يبقى الرابط صالحًا للنسخ
+  // والرجوع دون إعادة جلب الصفحة
+  useEffect(() => {
+    if (!mountPath.current || window.location.pathname !== mountPath.current) return;
+    const current = new URLSearchParams(window.location.search);
+    const next = new URLSearchParams();
+    for (const key of FOREIGN_PARAMS) {
+      const value = current.get(key);
+      if (value) next.set(key, value);
+    }
+    if (search) next.set('q', search);
+    if (page > 1) next.set('page', String(page));
+    if (ordering) next.set('ordering', ordering);
+    for (const [name, value] of Object.entries(filters)) if (value) next.set(name, value);
+    if (formOpen && editingId !== null) next.set('edit', String(editingId));
+    const own = [...next.keys()].some((key) => !FOREIGN_PARAMS.includes(key));
+    if (own) next.set('list', config.key);
+    const query = next.toString();
+    const target = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`;
+    if (target !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
+      window.history.replaceState(null, '', target);
+    }
+  }, [config.key, search, page, ordering, filters, formOpen, editingId]);
 
   function toggleSort(name: string) {
     setOrdering((current) => (current === name ? `-${name}` : current === `-${name}` ? '' : name));
@@ -275,7 +339,9 @@ export function ResourcePage({ config }: { config: ResourceConfig }) {
       <header className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-h2 font-semibold">{config.title}</h1>
-          {config.description ? <p className="mt-1 text-sm text-muted">{config.description}</p> : null}
+          {config.description ? (
+            <p className="mt-1 text-sm text-muted">{config.description}</p>
+          ) : null}
         </div>
 
         {/* [بند 11] زر النظام نفسه بدل bg-primary px-4 rounded اليدوي */}
@@ -371,7 +437,10 @@ export function ResourcePage({ config }: { config: ResourceConfig }) {
                   size="sm"
                   loading={bulkBusy}
                   onClick={() =>
-                    runBulk((row) => publish.mutateAsync({ id: identifierOf(config, row), next: true }), 'نُشر')
+                    runBulk(
+                      (row) => publish.mutateAsync({ id: identifierOf(config, row), next: true }),
+                      'نُشر',
+                    )
                   }
                 >
                   <Eye className="size-4" aria-hidden="true" />
@@ -382,7 +451,10 @@ export function ResourcePage({ config }: { config: ResourceConfig }) {
                   size="sm"
                   loading={bulkBusy}
                   onClick={() =>
-                    runBulk((row) => publish.mutateAsync({ id: identifierOf(config, row), next: false }), 'أُلغي نشر')
+                    runBulk(
+                      (row) => publish.mutateAsync({ id: identifierOf(config, row), next: false }),
+                      'أُلغي نشر',
+                    )
                   }
                 >
                   <EyeOff className="size-4" aria-hidden="true" />
@@ -422,7 +494,10 @@ export function ResourcePage({ config }: { config: ResourceConfig }) {
                 <th
                   key={column.name}
                   scope="col"
-                  className={cn('px-4 py-3 text-start font-medium', column.type === 'number' && 'num')}
+                  className={cn(
+                    'px-4 py-3 text-start font-medium',
+                    column.type === 'number' && 'num',
+                  )}
                   aria-sort={
                     ordering === column.name
                       ? 'ascending'
@@ -571,6 +646,22 @@ export function ResourcePage({ config }: { config: ResourceConfig }) {
                         <Pencil className="size-4" aria-hidden="true" />
                       </IconButton>
 
+                      {(() => {
+                        const path = config.publicPath?.(row);
+                        return path ? (
+                          <a
+                            href={`/ar${path}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label="عرضه في الموقع (نافذة جديدة)"
+                            title="عرضه في الموقع"
+                            className="grid size-11 place-items-center rounded-lg text-muted transition-colors duration-fast hover:bg-surface-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            <ExternalLink className="size-4" aria-hidden="true" />
+                          </a>
+                        ) : null;
+                      })()}
+
                       {config.publishAction && editable ? (
                         <IconButton
                           label={row.is_published ? t('actions.unpublish') : t('actions.publish')}
@@ -669,7 +760,9 @@ export function ResourcePage({ config }: { config: ResourceConfig }) {
               <Button
                 variant="danger"
                 loading={bulkBusy}
-                onClick={() => runBulk((row) => remove.mutateAsync(identifierOf(config, row)), 'حُذف')}
+                onClick={() =>
+                  runBulk((row) => remove.mutateAsync(identifierOf(config, row)), 'حُذف')
+                }
               >
                 <Trash2 className="size-4" aria-hidden="true" />
                 حذف <span className="num">{selectedRows.length}</span>

@@ -1,16 +1,17 @@
 'use client';
 
-import { LoaderCircle, Save, X } from 'lucide-react';
+import { ExternalLink, LoaderCircle, Save, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type FocusEvent, type FormEvent } from 'react';
 
 import { ListSkeleton } from '@/features/dashboard/list-skeleton';
 import { useToast } from '@/contexts/ToastContext';
-import { FieldMarkContext, ResourceField, type FormValues } from '@/features/dashboard/resource/fields';
-import type { ResourceConfig } from '@/features/dashboard/resource/types';
 import {
-  useResourceItem,
-  useResourceMutations,
-} from '@/features/dashboard/resource/use-resource';
+  FieldMarkContext,
+  ResourceField,
+  type FormValues,
+} from '@/features/dashboard/resource/fields';
+import type { ResourceConfig } from '@/features/dashboard/resource/types';
+import { useResourceItem, useResourceMutations } from '@/features/dashboard/resource/use-resource';
 import { toApiError } from '@/lib/api/client';
 import { cn } from '@/lib/utils/cn';
 
@@ -60,10 +61,7 @@ export function ResourceForm({
   const { create, update } = useResourceMutations(config);
   const toast = useToast();
 
-  const tabs = useMemo(
-    () => config.tabs ?? [{ key: 'main', label: 'البيانات' }],
-    [config.tabs],
-  );
+  const tabs = useMemo(() => config.tabs ?? [{ key: 'main', label: 'البيانات' }], [config.tabs]);
   // الحقل الذي يعرّف العنصر في القائمة (أول عمود: العنوان أو الاسم) إلزامي
   // دائمًا — عنصر بلا اسم لا يُعرف في الجدول ولا في حوار الحذف
   const fields = useMemo(() => {
@@ -158,7 +156,8 @@ export function ResourceForm({
         // الرقم الفارغ لا يُرسل: أعمدة الأرقام هنا (الترتيب وأمثاله) NOT NULL بقيمة
         // افتراضية، فيأخذها الإنشاء ويُبقي التعديل القيمة السابقة. إرسال null
         // كان يرفض حفظ مشروع جديد بلا ترتيب (ST-02)
-        if (field.type === 'number' && (value === '' || value === null || value === undefined)) continue;
+        if (field.type === 'number' && (value === '' || value === null || value === undefined))
+          continue;
         payload[key] = value === '' && EMPTY_TO_NULL.has(field.type) ? null : value;
       }
     }
@@ -242,13 +241,15 @@ export function ResourceForm({
       : `تعديل — ${config.title}`
     : `إضافة — ${config.title}`;
 
+  // من نسخة الخادم لا من القيم المعدّلة: الرابط يعرض ما يراه الزائر الآن
+  const publicPath =
+    isEditing && item ? (config.publicPath?.(item as Record<string, unknown>) ?? null) : null;
+
   const editable = fields.filter((field) => field.type !== 'readonly');
   const requiredCount = editable.filter((field) => field.required).length;
   const markMode = requiredCount * 2 > editable.length ? 'optional' : 'required';
 
-  const visibleFields = fields.filter(
-    (field) => (field.tab ?? tabs[0].key) === activeTab,
-  );
+  const visibleFields = fields.filter((field) => (field.tab ?? tabs[0].key) === activeTab);
 
   return (
     <div
@@ -267,6 +268,17 @@ export function ResourceForm({
       >
         <div className="flex items-center gap-3 border-b border-border p-4">
           <h2 className="min-w-0 flex-1 truncate text-h3 font-semibold">{heading}</h2>
+          {publicPath ? (
+            <a
+              href={`/ar${publicPath}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded px-2 text-sm text-muted hover:bg-surface-hover hover:text-foreground"
+            >
+              <ExternalLink className="size-4" aria-hidden="true" />
+              عرضه في الموقع
+            </a>
+          ) : null}
           <button
             type="button"
             onClick={requestClose}
@@ -300,7 +312,10 @@ export function ResourceForm({
         ) : null}
 
         {dirty ? (
-          <div className="flex items-center gap-2 border-b border-border bg-surface-subtle px-4 py-2 text-sm text-text-secondary" role="status">
+          <div
+            className="flex items-center gap-2 border-b border-border bg-surface-subtle px-4 py-2 text-sm text-text-secondary"
+            role="status"
+          >
             <span className="size-2 rounded-full bg-warning" aria-hidden="true" />
             تغييرات غير محفوظة
           </div>
@@ -311,35 +326,40 @@ export function ResourceForm({
             <ListSkeleton />
           ) : (
             <FieldMarkContext.Provider value={markMode}>
-            <div className="grid gap-4 sm:grid-cols-2">
-              {visibleFields.map((field) => (
-                <div
-                  key={field.name}
-                  className={cn(
-                    field.full ||
-                      ['bilingual-textarea', 'json-list', 'textarea', 'relation'].includes(
-                        field.type,
-                      )
-                      ? 'sm:col-span-2'
-                      : '',
-                  )}
-                >
-                  <ResourceField
-                    field={field}
-                    values={values}
-                    setValue={setValue}
-                    errors={errors}
-                  />
-                </div>
-              ))}
-            </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {visibleFields.map((field) => (
+                  <div
+                    key={field.name}
+                    className={cn(
+                      field.full ||
+                        ['bilingual-textarea', 'json-list', 'textarea', 'relation'].includes(
+                          field.type,
+                        )
+                        ? 'sm:col-span-2'
+                        : '',
+                    )}
+                  >
+                    <ResourceField
+                      field={field}
+                      values={values}
+                      setValue={setValue}
+                      errors={errors}
+                    />
+                  </div>
+                ))}
+              </div>
             </FieldMarkContext.Provider>
           )}
         </div>
 
         {confirmDiscard ? (
-          <div className="flex flex-wrap items-center gap-2 border-t border-border bg-warning-soft px-4 py-3 text-sm" role="alert">
-            <span className="flex-1 font-medium">ستضيع التغييرات غير المحفوظة. هل تغلق النموذج؟</span>
+          <div
+            className="flex flex-wrap items-center gap-2 border-t border-border bg-warning-soft px-4 py-3 text-sm"
+            role="alert"
+          >
+            <span className="flex-1 font-medium">
+              ستضيع التغييرات غير المحفوظة. هل تغلق النموذج؟
+            </span>
             <button
               type="button"
               onClick={() => setConfirmDiscard(false)}

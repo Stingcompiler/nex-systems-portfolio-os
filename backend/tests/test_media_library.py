@@ -249,3 +249,51 @@ def test_unused_file_deletes_directly(manager_client):
 def test_plain_post_to_the_collection_is_not_allowed(manager_client):
     response = manager_client.post(MEDIA_URL, {}, format="multipart")
     assert response.status_code == 405
+
+
+# --------------------------------------------------------------- التعديل والاستخدام والتصفية
+
+
+def _upload(client, name="photo.png", **extra):
+    upload = SimpleUploadedFile(name, make_png(), content_type="image/png")
+    response = client.post(UPLOAD_URL, {"file": upload, **extra}, format="multipart")
+    assert response.status_code == 201, response.data
+    return MediaFile.objects.get(pk=response.data["id"])
+
+
+def test_alt_and_title_editable_with_json_patch(manager_client):
+    media = _upload(manager_client)
+    response = manager_client.patch(
+        f"{MEDIA_URL}{media.pk}/",
+        {"alt_ar": "واجهة الاستقبال", "alt_en": "Reception screen", "title_ar": "الاستقبال"},
+        format="json",
+    )
+    assert response.status_code == 200, response.data
+    media.refresh_from_db()
+    assert media.alt_ar == "واجهة الاستقبال"
+    assert media.alt_en == "Reception screen"
+    assert media.title_ar == "الاستقبال"
+
+
+def test_missing_alt_filter_lists_images_without_arabic_alt(manager_client):
+    _upload(manager_client, "with-alt.png", alt_ar="وصف")
+    bare = _upload(manager_client, "bare.png")
+    results = manager_client.get(MEDIA_URL, {"missing_alt": "true"}).data["results"]
+    assert [item["id"] for item in results] == [bare.pk]
+
+
+def test_usages_and_delete_guard_follow_real_relations(manager_client):
+    from apps.portfolio.models import Project
+
+    media = _upload(manager_client)
+    Project.objects.create(title_ar="مشروع بغلاف", slug="with-cover", cover_image=media)
+
+    usages = manager_client.get(f"{MEDIA_URL}{media.pk}/usages/").data
+    assert usages["count"] == 1
+    assert usages["results"][0]["title"] == "مشروع بغلاف"
+    assert usages["results"][0]["href"] == "/dashboard/content/projects?edit=with-cover"
+
+    # usage_count في القاعدة صفر، والحذف يُمنع رغم ذلك لأن الغلاف مستخدم فعلًا
+    blocked = manager_client.delete(f"{MEDIA_URL}{media.pk}/")
+    assert blocked.status_code == 409
+    assert blocked.data["usage_count"] == 1

@@ -1,7 +1,7 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
-import { Bell, ExternalLink, LogOut, Menu, Search } from 'lucide-react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { Bell, ExternalLink, LoaderCircle, LogOut, Menu, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -11,9 +11,23 @@ import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/lib/api/client';
 import { DASHBOARD_NAV } from '@/lib/constants/dashboard-nav';
 
+interface SearchGroup {
+  key: string;
+  label: string;
+  results: { title: string; subtitle: string; href: string }[];
+}
+
+interface SearchOption {
+  id: string;
+  title: string;
+  subtitle?: string;
+  href: string;
+}
+
 /**
- * انتقال سريع إلى أقسام اللوحة — عميل بالكامل، بلا نقطة نهاية بحث.
- * يفتح بـ ⌘K / Ctrl+K، والأسهم تتنقّل بين النتائج (active-descendant).
+ * بحث اللوحة: أقسام اللوحة فورًا من العميل، ثم سجلات حقيقية من الخادم
+ * (طلبات، عملاء، رسائل، محتوى) مجمّعة — كل مجموعة يحجبها الخادم حسب الصلاحية.
+ * يفتح بـ ⌘K / Ctrl+K، والأسهم تتنقّل بين كل النتائج كقائمة واحدة (active-descendant).
  */
 function DashboardSearch() {
   const { user, can } = useAuth();
@@ -21,9 +35,16 @@ function DashboardSearch() {
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
+  const [term, setTerm] = useState('');
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const [shortcut, setShortcut] = useState('⌘K');
+
+  // تأخير 250ms: طلب واحد بعد توقف الكتابة لا طلب لكل حرف
+  useEffect(() => {
+    const timer = setTimeout(() => setTerm(query.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [query]);
 
   // نفس شرط القائمة الجانبية: «النسخ الاحتياطي» للمدير العام وحده — كان
   // يظهر هنا للجميع ثم ترفضه صفحته
@@ -38,11 +59,57 @@ function DashboardSearch() {
     [can, isSuperAdmin],
   );
 
-  const results = useMemo(() => {
-    const term = query.trim();
-    if (!term) return [];
-    return items.filter((item) => item.label.includes(term)).slice(0, 8);
+  const sections = useMemo(() => {
+    const needle = query.trim();
+    if (!needle) return [];
+    return items.filter((item) => item.label.includes(needle)).slice(0, 5);
   }, [query, items]);
+
+  const server = useQuery({
+    queryKey: ['dashboard-search', term],
+    queryFn: async ({ signal }) => {
+      const { data } = await api.get<{ groups: SearchGroup[] }>('/dashboard/search/', {
+        params: { q: term },
+        signal,
+      });
+      return data.groups;
+    },
+    enabled: term.length >= 2,
+    staleTime: 30_000,
+    placeholderData: keepPreviousData,
+  });
+
+  // المجموعات كما تُعرض، والخيارات مسطّحة بنفس الترتيب لتتنقّل الأسهم عبرها
+  const groups = useMemo(() => {
+    const list: { key: string; label: string; options: SearchOption[] }[] = [];
+    if (sections.length) {
+      list.push({
+        key: 'sections',
+        label: 'أقسام اللوحة',
+        options: sections.map((item) => ({
+          id: `s:${item.href}`,
+          title: item.label,
+          href: item.href,
+        })),
+      });
+    }
+    if (term.length >= 2 && query.trim().length >= 2) {
+      for (const group of server.data ?? []) {
+        list.push({
+          key: group.key,
+          label: group.label,
+          options: group.results.map((result, index) => ({
+            id: `${group.key}:${index}:${result.href}`,
+            title: result.title,
+            subtitle: result.subtitle,
+            href: result.href,
+          })),
+        });
+      }
+    }
+    return list;
+  }, [sections, server.data, term, query]);
+  const options = useMemo(() => groups.flatMap((group) => group.options), [groups]);
 
   useEffect(() => {
     if (!/Mac|iPhone|iPad/.test(navigator.platform)) setShortcut('Ctrl K');
@@ -57,14 +124,23 @@ function DashboardSearch() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  // النتائج تتغير بعد وصول رد الخادم — المؤشر لا يبقى خارج القائمة
+  useEffect(() => {
+    if (active >= options.length) setActive(0);
+  }, [options.length, active]);
+
   function go(href: string) {
     setQuery('');
+    setTerm('');
     setOpen(false);
     inputRef.current?.blur();
     router.push(href);
   }
 
-  const expanded = open && results.length > 0;
+  const searching = server.isFetching && query.trim().length >= 2;
+  const noMatches =
+    query.trim().length >= 2 && term === query.trim() && !server.isFetching && !options.length;
+  const expanded = open && (options.length > 0 || noMatches);
   const optionId = (index: number) => `${listId}-option-${index}`;
 
   return (
@@ -80,7 +156,8 @@ function DashboardSearch() {
         aria-expanded={expanded}
         aria-controls={listId}
         aria-autocomplete="list"
-        aria-activedescendant={expanded ? optionId(active) : undefined}
+        aria-activedescendant={expanded && options.length ? optionId(active) : undefined}
+        aria-busy={searching}
         value={query}
         onChange={(event) => {
           setQuery(event.target.value);
@@ -90,22 +167,28 @@ function DashboardSearch() {
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         onKeyDown={(event) => {
-          if (event.key === 'ArrowDown' && results.length) {
+          if (event.key === 'ArrowDown' && options.length) {
             event.preventDefault();
             setOpen(true);
-            setActive((current) => (current + 1) % results.length);
+            setActive((current) => (current + 1) % options.length);
           }
-          if (event.key === 'ArrowUp' && results.length) {
+          if (event.key === 'ArrowUp' && options.length) {
             event.preventDefault();
-            setActive((current) => (current - 1 + results.length) % results.length);
+            setActive((current) => (current - 1 + options.length) % options.length);
           }
-          if (event.key === 'Enter' && results[active]) go(results[active].href);
+          if (event.key === 'Enter' && options[active]) go(options[active].href);
           if (event.key === 'Escape') setOpen(false);
         }}
-        placeholder="انتقل إلى قسم…"
-        aria-label="انتقل إلى قسم في اللوحة"
+        placeholder="ابحث عن قسم أو طلب أو عميل…"
+        aria-label="بحث في اللوحة: الأقسام والسجلات"
         className="min-h-11 w-full rounded-lg border border-border bg-surface ps-9 pe-14 text-sm focus-visible:ring-2 focus-visible:ring-ring"
       />
+      {searching ? (
+        <LoaderCircle
+          className="pointer-events-none absolute inset-y-0 end-14 my-auto size-4 animate-spin text-muted"
+          aria-hidden="true"
+        />
+      ) : null}
       <kbd
         aria-hidden="true"
         className="pointer-events-none absolute inset-y-0 end-3 my-auto h-6 rounded border border-border px-1.5 text-xs leading-6 text-muted"
@@ -114,39 +197,57 @@ function DashboardSearch() {
         {shortcut}
       </kbd>
       {expanded ? (
-        <ul
+        <div
           id={listId}
           role="listbox"
-          className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-lg border border-border bg-surface shadow-card"
+          aria-label="نتائج البحث"
+          className="absolute inset-x-0 top-full z-30 mt-1 max-h-[70vh] overflow-y-auto rounded-lg border border-border bg-surface shadow-card"
         >
-          {/* النتائج تظهر متتابعة (Search → results): العين تتبع ترتيبها */}
-          {results.map((item, index) => (
-            <li
-              key={item.href}
-              id={optionId(index)}
-              role="option"
-              aria-selected={index === active}
-              className="motion-safe:animate-fade-up"
-              style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}
+          {noMatches ? (
+            <p className="px-3 py-4 text-center text-sm text-muted">لا نتائج لهذا البحث.</p>
+          ) : null}
+          {groups.map((group) => (
+            <div
+              key={group.key}
+              role="group"
+              aria-labelledby={`${listId}-${group.key}`}
+              className="border-b border-border py-1 last:border-b-0"
             >
-              <button
-                type="button"
-                tabIndex={-1}
-                // mousedown يسبق blur فلا يُغلق قبل التنقّل
-                onMouseDown={(event) => {
-                  event.preventDefault();
-                  go(item.href);
-                }}
-                onMouseEnter={() => setActive(index)}
-                className={`flex min-h-11 w-full items-center px-3 text-start text-sm text-foreground ${
-                  index === active ? 'bg-surface-hover' : ''
-                }`}
+              <div
+                id={`${listId}-${group.key}`}
+                role="presentation"
+                className="px-3 pb-1 pt-2 text-xs font-medium text-muted"
               >
-                {item.label}
-              </button>
-            </li>
+                {group.label}
+              </div>
+              {group.options.map((option) => {
+                const index = options.indexOf(option);
+                return (
+                  <div
+                    key={option.id}
+                    id={optionId(index)}
+                    role="option"
+                    aria-selected={index === active}
+                    // mousedown يسبق blur فلا يُغلق قبل التنقّل
+                    onMouseDown={(event) => {
+                      event.preventDefault();
+                      go(option.href);
+                    }}
+                    onMouseEnter={() => setActive(index)}
+                    className={`flex min-h-11 cursor-pointer flex-col justify-center px-3 py-1.5 text-start text-sm text-foreground ${
+                      index === active ? 'bg-surface-hover' : ''
+                    }`}
+                  >
+                    <span className="truncate">{option.title}</span>
+                    {option.subtitle ? (
+                      <span className="truncate text-xs text-muted">{option.subtitle}</span>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
           ))}
-        </ul>
+        </div>
       ) : null}
     </div>
   );

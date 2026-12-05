@@ -3,6 +3,7 @@ from rest_framework.routers import DefaultRouter
 
 from apps.core import backup_views, views
 from apps.core.dashboard import AuditLogViewSet, DashboardSummaryView
+from apps.core.search import DashboardSearchView
 
 app_name = "core"
 
@@ -18,6 +19,7 @@ urlpatterns = [
     path("settings/", views.SiteSettingsView.as_view(), name="site-settings"),
     path("settings/seo/", views.SEOSettingsView.as_view(), name="seo-settings"),
     path("dashboard/summary/", DashboardSummaryView.as_view(), name="dashboard-summary"),
+    path("dashboard/search/", DashboardSearchView.as_view(), name="dashboard-search"),
     path("backups/", backup_views.BackupListView.as_view(), name="backup-list"),
     path("backups/upload/", backup_views.BackupUploadView.as_view(), name="backup-upload"),
     path("backups/<str:name>/", backup_views.BackupDetailView.as_view(), name="backup-detail"),

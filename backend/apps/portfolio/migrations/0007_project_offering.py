@@ -2,21 +2,6 @@
 
 from django.db import migrations, models
 
-#: مشروعان نُفّذا لعملاء وكانا معلَّمين «منتج نملكه»: قرار المالك (ديسمبر 2026)
-#  أن يبقيا مشروعَي عميل ويُعرضا في قسم المنتجات معًا.
-CLIENT_PRODUCTS = ("eust-academic-platform", "management-system-for-high-school")
-
-
-def copy_is_product(apps, schema_editor):
-    Project = apps.get_model("portfolio", "Project")
-    Project.objects.filter(is_product=True).update(offering="product")
-    Project.objects.filter(slug__in=CLIENT_PRODUCTS).update(offering="client_product")
-
-
-def restore_is_product(apps, schema_editor):
-    Project = apps.get_model("portfolio", "Project")
-    Project.objects.exclude(offering="client").update(is_product=True)
-
 
 class Migration(migrations.Migration):
 
@@ -44,10 +29,5 @@ class Migration(migrations.Migration):
             model_name='project',
             name='product_steps',
             field=models.JSONField(blank=True, default=list, verbose_name='خطوات رحلة العمل'),
-        ),
-        migrations.RunPython(copy_is_product, restore_is_product),
-        migrations.RemoveField(
-            model_name='project',
-            name='is_product',
         ),
     ]

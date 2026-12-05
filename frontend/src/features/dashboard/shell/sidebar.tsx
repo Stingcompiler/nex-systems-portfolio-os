@@ -243,33 +243,47 @@ function SidebarBrand() {
   );
 }
 
-const COLLAPSED_KEY = 'dashboard-nav-collapsed';
+// v2: بعض المجموعات تبدأ مطويّة، فالمحفوظ صار «ما غيّره المستخدم» لا «ما طواه».
+// مفتاح جديد كي لا تُقرأ قائمة المطويّات القديمة بالمعنى الجديد
+const TOGGLED_KEY = 'dashboard-nav-toggled-v2';
 
 /**
- * المجموعات المطويّة يختارها المستخدم وتُحفظ في المتصفح. المجموعة التي فيها
- * الصفحة الحالية تبقى مفتوحة دائمًا، فلا يضيع موضعه في قائمة طويلة.
+ * المجموعات المطويّة: لكل مجموعة حالة افتراضية (مفتوحة، أو مطويّة إن كانت
+ * قليلة الاستعمال)، ويعكسها المستخدم فيُحفظ اختياره في المتصفح. المجموعة
+ * التي فيها الصفحة الحالية تبقى مفتوحة دائمًا، فلا يضيع موضعه.
  */
-function useCollapsedGroups() {
-  const [collapsed, setCollapsed] = useState<string[]>([]);
+function useGroupToggles() {
+  const [toggled, setToggled] = useState<string[]>([]);
   useEffect(() => {
     try {
-      const saved = JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? '[]');
-      if (Array.isArray(saved)) setCollapsed(saved);
+      const saved = JSON.parse(localStorage.getItem(TOGGLED_KEY) ?? '[]');
+      if (Array.isArray(saved)) setToggled(saved);
     } catch {}
   }, []);
   function toggle(label: string) {
-    setCollapsed((current) => {
+    setToggled((current) => {
       const next = current.includes(label)
         ? current.filter((item) => item !== label)
         : [...current, label];
       try {
-        localStorage.setItem(COLLAPSED_KEY, JSON.stringify(next));
+        localStorage.setItem(TOGGLED_KEY, JSON.stringify(next));
       } catch {}
       return next;
     });
   }
-  return { collapsed, toggle };
+  function isOpenByUser(label: string, collapsedByDefault = false) {
+    return collapsedByDefault ? toggled.includes(label) : !toggled.includes(label);
+  }
+  return { isOpenByUser, toggle };
 }
+
+/** ما ينتظر ردًّا منك يُلوَّن تنبيهًا؛ الإشعارات عدّ عادي. */
+const URGENT_BADGES = new Set([
+  '/dashboard/crm/requests',
+  '/dashboard/crm/messages',
+  '/dashboard/crm/follow-ups',
+  '/dashboard/community/reports',
+]);
 
 export function DashboardSidebar({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
@@ -278,12 +292,12 @@ export function DashboardSidebar({ onNavigate }: { onNavigate?: () => void }) {
     user && (user.role === 'super_admin' || user.permissions.includes('*')),
   );
   const badges = useNavBadges();
-  const { collapsed, toggle } = useCollapsedGroups();
+  const { isOpenByUser, toggle } = useGroupToggles();
   const isActive = (href: string) =>
     href === '/dashboard' ? pathname === '/dashboard' : pathname.startsWith(href);
 
   return (
-    <nav aria-label="قائمة لوحة التحكم" className="flex h-full flex-col gap-6 p-4">
+    <nav aria-label="قائمة لوحة التحكم" className="flex h-full flex-col gap-5 p-3">
       <Link
         href="/dashboard"
         onClick={onNavigate}
@@ -292,7 +306,7 @@ export function DashboardSidebar({ onNavigate }: { onNavigate?: () => void }) {
         <SidebarBrand />
       </Link>
 
-      <div className="flex flex-1 flex-col gap-4 overflow-y-auto">
+      <div className="flex flex-1 flex-col gap-3 overflow-y-auto">
         {DASHBOARD_NAV.map((group) => {
           // الصلاحيات تُخفي العناصر غير المتاحة — لا فائدة من رابط يعطي 403
           const items = group.items.filter(
@@ -301,7 +315,8 @@ export function DashboardSidebar({ onNavigate }: { onNavigate?: () => void }) {
           );
           if (!items.length) return null;
           const hasActive = items.some((item) => isActive(item.href));
-          const open = !group.label || hasActive || !collapsed.includes(group.label);
+          const open =
+            !group.label || hasActive || isOpenByUser(group.label, group.collapsedByDefault);
           const groupBadge = items.reduce((sum, item) => sum + (badges[item.href] ?? 0), 0);
           const listId = `nav-group-${group.label}`;
 
@@ -314,7 +329,7 @@ export function DashboardSidebar({ onNavigate }: { onNavigate?: () => void }) {
                   disabled={hasActive}
                   aria-expanded={open}
                   aria-controls={listId}
-                  className="mb-1 flex min-h-8 w-full items-center gap-2 rounded px-2 text-xs font-semibold text-muted hover:text-foreground disabled:cursor-default disabled:hover:text-muted"
+                  className="mb-0.5 flex min-h-8 w-full items-center gap-2 rounded px-2.5 text-xs font-medium text-muted hover:text-foreground disabled:cursor-default disabled:hover:text-muted"
                 >
                   <span className="flex-1 text-start">{group.label}</span>
                   {!open && groupBadge > 0 ? (
@@ -333,11 +348,17 @@ export function DashboardSidebar({ onNavigate }: { onNavigate?: () => void }) {
                   )}
                 </button>
               ) : null}
-              <ul id={listId} hidden={!open} className="flex flex-col gap-0.5">
+              <ul
+                id={listId}
+                hidden={!open}
+                // الصنف flex يغلب سمة hidden في CSS، فالطيّ يحتاج صنفه الصريح
+                className={cn('flex flex-col gap-0.5', !open && 'hidden')}
+              >
                 {items.map((item) => {
                   const Icon = ICONS[item.icon] ?? LayoutDashboard;
                   const active = isActive(item.href);
                   const badge = badges[item.href] ?? 0;
+                  const urgent = URGENT_BADGES.has(item.href);
 
                   return (
                     <li key={item.href}>
@@ -346,7 +367,7 @@ export function DashboardSidebar({ onNavigate }: { onNavigate?: () => void }) {
                         onClick={onNavigate}
                         aria-current={active ? 'page' : undefined}
                         className={cn(
-                          'relative flex min-h-11 items-center gap-3 rounded-lg px-2.5 text-sm transition-colors',
+                          'relative flex min-h-11 items-center gap-3 rounded-lg px-2.5 text-sm transition-colors lg:min-h-9',
                           // شريط تمييز جانبي عند النشاط — يتبع اتجاه اللغة
                           "before:absolute before:inset-y-2 before:start-0 before:w-0.5 before:rounded-full before:content-['']",
                           active
@@ -360,11 +381,13 @@ export function DashboardSidebar({ onNavigate }: { onNavigate?: () => void }) {
                           <span
                             className={cn(
                               'grid min-w-5 shrink-0 place-items-center rounded-full px-1.5 text-xs font-bold',
-                              active
-                                ? 'bg-primary text-primary-foreground'
-                                : 'bg-primary-soft text-primary',
+                              urgent
+                                ? 'bg-danger-soft text-danger'
+                                : active
+                                  ? 'bg-primary text-primary-foreground'
+                                  : 'bg-primary-soft text-primary',
                             )}
-                            aria-label={`${badge} بحاجة انتباه`}
+                            aria-label={urgent ? `${badge} بانتظار ردّك` : `${badge} بحاجة انتباه`}
                           >
                             <span className="num">{badge > 99 ? '99+' : badge}</span>
                           </span>

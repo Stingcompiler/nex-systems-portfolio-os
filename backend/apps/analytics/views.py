@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 
 from django.core.cache import cache
@@ -261,3 +262,49 @@ class FunnelView(AnalyticsView):
             .distinct()
             .count(),
         })
+
+
+class ProductsView(AnalyticsView):
+    """أداء كل منتج في المدة: زيارات صفحته وطلبات العرض التجريبي منها.
+
+    الزيارات بمسار الصفحة لا بنوع المحتوى: صفحات المنتجات أحدث من تصنيف
+    المسارات، فالزيارات الأولى سُجّلت بلا نوع. طلب العرض رسالة تواصل
+    موضوعها «طلب عرض تجريبي — اسم المنتج» (بالعربية أو الإنجليزية)، وهو
+    ما يكتبه نموذج صفحة المنتج.
+    """
+
+    @extend_schema(summary="أداء المنتجات", responses={200: OpenApiTypes.OBJECT})
+    def get(self, request):
+        from django.db.models import Q
+
+        from apps.crm.models import ContactMessage
+        from apps.portfolio.models import Project
+
+        start, days = self._range_start(request)
+        products = (
+            Project.objects.exclude(offering=Project.Offering.CLIENT)
+            .only("slug", "title_ar", "title_en", "is_published")
+            .order_by("display_order", "-created_at")
+        )
+        views = PageView.objects.filter(created_at__gte=start)
+        messages = ContactMessage.objects.filter(created_at__gte=start)
+
+        rows = []
+        for product in products:
+            page = views.filter(path__regex=rf"^/(ar|en)/products/{re.escape(product.slug)}/?$")
+            subjects = Q()
+            for title in {product.title_ar, product.title_en} - {""}:
+                subjects |= Q(subject__endswith=f"— {title}")
+            totals = page.aggregate(
+                views=Count("id"), visitors=Count("session_hash", distinct=True)
+            )
+            rows.append({
+                "slug": product.slug,
+                "title": product.title_ar,
+                "is_published": product.is_published,
+                "views": totals["views"],
+                "visitors": totals["visitors"],
+                "demo_requests": messages.filter(subjects).count() if subjects else 0,
+            })
+        rows.sort(key=lambda row: (row["demo_requests"], row["views"]), reverse=True)
+        return Response({"range_days": days, "results": rows})

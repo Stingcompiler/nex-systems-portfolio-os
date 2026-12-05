@@ -3,7 +3,7 @@ from rest_framework import serializers
 from apps.blog.models import Category, Post, SavedPost, Tag
 from apps.core.fields import TranslatedField
 from apps.core.utils.text import count_words
-from apps.media_library.serializers import MediaFileRefSerializer
+from apps.media_library.serializers import CoverThumbMixin, MediaFileRefSerializer
 
 #: الحد الأدنى لكلمات المحتوى العربي قبل السماح بالنشر — يمنع المقالات الرقيقة
 MIN_PUBLISH_WORDS = 100
@@ -110,7 +110,7 @@ class PostDetailSerializer(PostListSerializer):
         return {"title": title, "description": (description or "")[:320], "image": image}
 
 
-class PostAdminSerializer(serializers.ModelSerializer):
+class PostAdminSerializer(CoverThumbMixin, serializers.ModelSerializer):
     publication_blockers = serializers.SerializerMethodField()
     status_display = serializers.CharField(source="get_status_display", read_only=True)
 

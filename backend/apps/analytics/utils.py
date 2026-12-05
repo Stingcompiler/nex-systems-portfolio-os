@@ -64,9 +64,9 @@ def classify_path(path: str) -> tuple[str, str]:
     if segments and segments[0] in ("ar", "en"):
         segments = segments[1:]
     if len(segments) >= 2 and segments[0] in (
-        "blog", "projects", "services", "solutions", "case-studies",
+        "blog", "projects", "products", "services", "solutions", "case-studies",
     ):
         return segments[0], segments[1][:220]
-    if len(segments) == 1 and segments[0] in ("blog", "projects", "services"):
+    if len(segments) == 1 and segments[0] in ("blog", "projects", "products", "services"):
         return segments[0], ""
     return "", ""

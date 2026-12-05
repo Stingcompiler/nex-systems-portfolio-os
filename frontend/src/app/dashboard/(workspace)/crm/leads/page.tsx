@@ -1,10 +1,11 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, KanbanSquare, List, Search } from 'lucide-react';
+import { CalendarClock, Clock3, Download, KanbanSquare, List, Search } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 
+import { Badge } from '@/components/ui/misc';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { LeadDetailDrawer } from '@/features/dashboard/crm/lead-detail';
@@ -24,6 +25,7 @@ interface Lead {
   phone: string;
   status: string;
   status_display: string;
+  priority: string;
   priority_display: string;
   source_display: string;
   expected_budget: string;
@@ -42,6 +44,38 @@ interface KanbanColumn {
 }
 
 const PAGE_SIZE = 25;
+
+const DAY = 86_400_000;
+
+/** منذ متى ينتظر العميل المحتمل: «اليوم»، «أمس»، «منذ 5 أيام». */
+function waitingLabel(iso: string): string {
+  const days = Math.floor((Date.now() - new Date(iso).getTime()) / DAY);
+  if (days <= 0) return 'اليوم';
+  if (days === 1) return 'أمس';
+  if (days === 2) return 'منذ يومين';
+  return days <= 10 ? `منذ ${days} أيام` : `منذ ${days} يومًا`;
+}
+
+/** موعد المتابعة التالية ونبرته: المتأخر أحمر، ما يحل اليوم كهرماني. */
+function followUpState(iso: string | null): { label: string; tone: string } | null {
+  if (!iso) return null;
+  const due = new Date(iso);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const label = new Intl.DateTimeFormat('ar', {
+    day: 'numeric',
+    month: 'short',
+    numberingSystem: 'latn',
+  }).format(due);
+  if (due < today) return { label: `متأخرة · ${label}`, tone: 'text-danger' };
+  if (due.getTime() < today.getTime() + DAY) return { label: 'اليوم', tone: 'text-warning' };
+  return { label, tone: 'text-muted' };
+}
+
+const PRIORITY_TONE: Record<string, 'default' | 'warning' | 'danger'> = {
+  high: 'warning',
+  urgent: 'danger',
+};
 
 export default function LeadsPage() {
   const { can } = useAuth();
@@ -259,7 +293,7 @@ export default function LeadsPage() {
                 key={column.status}
                 aria-label={`${column.status_display}: ${column.count}`}
                 className={cn(
-                  'flex w-72 shrink-0 flex-col rounded-lg border border-border bg-surface/60',
+                  'flex w-80 shrink-0 flex-col rounded-xl border border-border bg-surface-hover/40',
                   column.closed && 'opacity-80',
                 )}
                 onDragOver={(event) => event.preventDefault()}
@@ -282,21 +316,54 @@ export default function LeadsPage() {
                       onDragStart={(event) =>
                         event.dataTransfer.setData('text/plain', String(lead.id))
                       }
-                      className="cursor-grab rounded border border-border bg-surface hover:border-primary/50"
+                      className="cursor-grab rounded-lg border border-border bg-surface transition-colors hover:border-primary/50"
                     >
                       <button
                         type="button"
                         onClick={() => setSelectedId(lead.id)}
                         className="block w-full p-3 pb-2 text-start"
                       >
-                        <span className="block text-sm font-medium">{lead.name || '—'}</span>
-                        {lead.company ? (
-                          <span className="block text-xs text-muted">{lead.company}</span>
-                        ) : null}
-                        <span className="mt-2 flex items-center justify-between text-xs text-muted">
-                          <span>{lead.priority_display}</span>
-                          <span>{lead.expected_budget}</span>
+                        <span className="flex items-start justify-between gap-2">
+                          <span className="min-w-0">
+                            <span className="truncate-line block text-sm font-medium">
+                              {lead.name || '—'}
+                            </span>
+                            {lead.company ? (
+                              <span className="truncate-line block text-xs text-muted">
+                                {lead.company}
+                              </span>
+                            ) : null}
+                          </span>
+                          {PRIORITY_TONE[lead.priority] ? (
+                            <Badge tone={PRIORITY_TONE[lead.priority]} className="shrink-0">
+                              {lead.priority_display}
+                            </Badge>
+                          ) : null}
                         </span>
+                        <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+                          <span className="inline-flex items-center gap-1">
+                            <Clock3 className="size-3.5" aria-hidden="true" />
+                            {waitingLabel(lead.created_at)}
+                          </span>
+                          {lead.source_display ? <span>{lead.source_display}</span> : null}
+                          {lead.expected_budget ? (
+                            <span className="num">{lead.expected_budget}</span>
+                          ) : null}
+                        </span>
+                        {(() => {
+                          const next = followUpState(lead.next_follow_up_at);
+                          return next ? (
+                            <span
+                              className={cn(
+                                'mt-1.5 flex items-center gap-1 text-xs font-medium',
+                                next.tone,
+                              )}
+                            >
+                              <CalendarClock className="size-3.5" aria-hidden="true" />
+                              المتابعة: <span className="num">{next.label}</span>
+                            </span>
+                          ) : null;
+                        })()}
                       </button>
                       {/* بديل السحب للوحة المفاتيح واللمس: نقل البطاقة باختيار الحالة */}
                       <div className="px-3 pb-3">
@@ -318,7 +385,9 @@ export default function LeadsPage() {
                     </li>
                   ))}
                   {!column.leads.length ? (
-                    <li className="p-2 text-center text-xs text-muted">—</li>
+                    <li className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted">
+                      اسحب بطاقة إلى هنا
+                    </li>
                   ) : null}
                 </ul>
                 {column.count > column.leads.length ? (

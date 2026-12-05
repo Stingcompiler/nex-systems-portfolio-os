@@ -1,11 +1,11 @@
-import { ArrowRight, Check } from 'lucide-react';
+import { ArrowRight, Check, ExternalLink } from 'lucide-react';
 import type { Metadata } from 'next';
 import { permanentRedirect } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 
 import { FaqList } from '@/components/content/faq-list';
 import { CoverImage } from '@/components/content/media';
-import { ProductOrigin } from '@/components/content/products';
+import { liveUrl, ProductOrigin } from '@/components/content/products';
 import { ScreenTour } from '@/components/content/screen-tour';
 import { ButtonLink, ExternalButtonLink } from '@/components/ui/button';
 import { Container } from '@/components/ui/container';
@@ -81,6 +81,7 @@ export default async function ProductPage({
   const whatsapp = settings?.whatsapp
     ? whatsappLink(settings.whatsapp, t('demoSubject', { product: product.title }))
     : '';
+  const live = liveUrl(product);
   const steps = product.product_steps ?? [];
   const features = product.product_features ?? [];
   const faqs = (product.product_faqs ?? []).map((faq, index) => ({
@@ -124,6 +125,13 @@ export default async function ProductPage({
             <p className="mt-4 text-lead text-muted">{product.summary}</p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
               <ButtonLink href="#demo">{t('requestDemo')}</ButtonLink>
+              {live ? (
+                <ExternalButtonLink href={live} variant="secondary">
+                  {t('visitLive')}
+                  <ExternalLink className="size-4" aria-hidden="true" />
+                  <span className="sr-only">({t('opensNewTab')})</span>
+                </ExternalButtonLink>
+              ) : null}
               {whatsapp ? (
                 <ExternalButtonLink href={whatsapp} variant="secondary">
                   <WhatsAppIcon className="size-4 text-[#25D366]" />

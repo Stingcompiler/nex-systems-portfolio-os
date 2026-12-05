@@ -755,6 +755,8 @@
     "title": "Products",
     "description": "Ready-made systems we build and run for specific sectors, set up around how your business works.",
     "viewProduct": "Product page",
+    "visitLive": "Visit the project",
+    "opensNewTab": "Opens in a new tab",
     "requestDemo": "Request a demo",
     "ownProduct": "A StingSystem product",
     "builtForClient": "First built for {client}",

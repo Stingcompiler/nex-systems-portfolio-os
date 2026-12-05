@@ -8,6 +8,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import '@/app/globals.css';
 
 import { ServiceWorkerRegister } from '@/components/layout/sw-register';
+import { InstallPromptScript } from '@/components/layout/install-prompt-script';
 import { ThemeScript } from '@/components/layout/theme-script';
 import { SettingsProvider } from '@/contexts/SettingsContext';
 import { ThemeProvider, type Theme } from '@/contexts/ThemeContext';
@@ -152,6 +153,7 @@ export default async function LocaleLayout({
     >
       <head>
         <ThemeScript />
+        <InstallPromptScript />
       </head>
       <body className="min-h-dvh">
         <NextIntlClientProvider messages={messages}>

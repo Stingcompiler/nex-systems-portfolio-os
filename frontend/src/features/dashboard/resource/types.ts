@@ -12,6 +12,7 @@ export type FieldType =
   | 'date'
   | 'url'
   | 'email'
+  | 'password'
   | 'media'
   | 'media-list'
   | 'relation'

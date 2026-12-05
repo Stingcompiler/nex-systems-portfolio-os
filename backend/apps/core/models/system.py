@@ -23,6 +23,8 @@ class AuditLog(models.Model):
         EMAIL_VERIFIED = "email_verified", "تأكيد البريد"
         ACCOUNT_DELETED = "account_deleted", "حذف حساب"
         EXPORT = "export", "تصدير"
+        BACKUP = "backup", "نسخ احتياطي"
+        RESTORE = "restore", "استعادة نسخة"
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,

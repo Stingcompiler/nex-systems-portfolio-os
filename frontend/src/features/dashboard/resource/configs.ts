@@ -738,7 +738,7 @@ export const usersConfig: ResourceConfig = {
     { name: 'full_name', label: 'الاسم الكامل', type: 'text' },
     { name: 'email', label: 'البريد الإلكتروني', type: 'email' },
     { name: 'phone', label: 'الهاتف', type: 'text' },
-    { name: 'password', label: 'كلمة المرور', type: 'text',
+    { name: 'password', label: 'كلمة المرور', type: 'password',
       help: 'يُترك فارغًا عند التعديل للإبقاء على كلمة المرور الحالية.' },
     { name: 'role', label: 'الدور', type: 'select',
       options: [

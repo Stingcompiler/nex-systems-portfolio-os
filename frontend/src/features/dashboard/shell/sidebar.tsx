@@ -14,6 +14,7 @@ import {
   Flag,
   FolderKanban,
   GraduationCap,
+  DatabaseBackup,
   History,
   Home,
   Image as ImageIcon,
@@ -124,6 +125,7 @@ function useNavBadges(): Record<string, number> {
 }
 
 const ICONS: Record<string, LucideIcon> = {
+  DatabaseBackup,
   LayoutDashboard,
   Home,
   Wrench,
@@ -264,7 +266,8 @@ function useCollapsedGroups() {
 
 export function DashboardSidebar({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
-  const { can } = useAuth();
+  const { can, user } = useAuth();
+  const isSuperAdmin = Boolean(user && (user.role === 'super_admin' || user.permissions.includes('*')));
   const badges = useNavBadges();
   const { collapsed, toggle } = useCollapsedGroups();
   const isActive = (href: string) =>
@@ -284,7 +287,8 @@ export function DashboardSidebar({ onNavigate }: { onNavigate?: () => void }) {
         {DASHBOARD_NAV.map((group) => {
           // الصلاحيات تُخفي العناصر غير المتاحة — لا فائدة من رابط يعطي 403
           const items = group.items.filter(
-            (item) => !item.permission || can(item.permission),
+            (item) =>
+              (!item.superAdmin || isSuperAdmin) && (!item.permission || can(item.permission)),
           );
           if (!items.length) return null;
           const hasActive = items.some((item) => isActive(item.href));

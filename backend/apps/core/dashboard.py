@@ -126,7 +126,7 @@ def build_checklist() -> list[dict]:
              CaseStudy.objects.filter(is_published=True).exists(),
              "أقوى دليل على قدرتك — ابدأ بمشروع واحد", "/dashboard/content/case-studies"),
         item("social", "روابط التواصل الاجتماعي",
-             SocialLink.objects.filter(is_active=True).exists(), "", "/dashboard/settings"),
+             SocialLink.objects.filter(is_active=True).exists(), "", "/dashboard/content/about"),
         item("faq", "تفعيل الأسئلة الشائعة",
              FAQ.objects.filter(is_active=True).exists(),
              "راجع الإجابات المزروعة أولًا فهي التزامات تجارية", "/dashboard/content/faq"),

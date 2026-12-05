@@ -20,8 +20,14 @@ from apps.core.models.settings import SEOSettings, SiteSettings, SocialLink
 from apps.core.models.system import AuditLog
 from apps.core.pagination import LargePagination
 from apps.core.permissions import HasDashboardPermission, IsSuperAdmin
-from apps.crm.enums import ContactStatus, FollowUpStatus, RequestStatus
-from apps.crm.models import Client, ContactMessage, FollowUp, ProjectRequest
+from apps.crm.enums import (
+    CLOSED_LEAD_STATUSES,
+    ContactStatus,
+    FollowUpStatus,
+    LeadStatus,
+    RequestStatus,
+)
+from apps.crm.models import Client, ContactMessage, FollowUp, Lead, ProjectRequest
 from apps.media_library.models import MediaFile
 from apps.newsletter.models import Campaign, Subscriber
 from apps.notifications.models import Notification
@@ -71,8 +77,9 @@ def build_checklist() -> list[dict]:
     settings_record = SiteSettings.load()
     seo = SEOSettings.load()
 
-    def item(key: str, label: str, done: bool, hint: str = "") -> dict:
-        return {"key": key, "label": label, "done": bool(done), "hint": hint}
+    def item(key: str, label: str, done: bool, hint: str = "", href: str = "") -> dict:
+        # href: الصفحة التي يُصلح منها البند — النقص بلا طريق إلى إصلاحه يُقرأ ثم يُنسى
+        return {"key": key, "label": label, "done": bool(done), "hint": hint, "href": href}
 
     return [
         item(
@@ -80,52 +87,58 @@ def build_checklist() -> list[dict]:
             "بيانات التواصل",
             settings_record.email and settings_record.phone and settings_record.whatsapp,
             "البريد والهاتف ورقم واتساب — زر واتساب لا يظهر بدون الرقم",
+            "/dashboard/settings?tab=contact",
         ),
         item(
             "branding",
             "الشعار وأيقونة الموقع",
             settings_record.logo_light_id and settings_record.favicon_id,
             "ارفعها من مكتبة الوسائط ثم اخترها في الإعدادات",
+            "/dashboard/settings?tab=identity",
         ),
         item(
             "owner",
             "نبذتك وصورتك",
             settings_record.owner_bio_ar and settings_record.owner_photo_id,
             "قسم «نبذة» في الرئيسية مخفي حتى تُملأ النبذة",
+            "/dashboard/settings?tab=owner",
         ),
         item(
             "cv",
             "السيرة الذاتية",
             settings_record.cv_ar_id or settings_record.cv_en_id,
             "زر التحميل في صفحة «نبذة» مخفي بدونها",
+            "/dashboard/settings?tab=owner",
         ),
         item("stats", "الإحصائيات", Stat.objects.filter(is_active=True).exists(),
-             "أرقام حقيقية فقط — قسم الإحصائيات مخفي حتى تُضاف"),
+             "أرقام حقيقية فقط — قسم الإحصائيات مخفي حتى تُضاف", "/dashboard/content/stats"),
         item("testimonials", "شهادات العملاء",
              Testimonial.objects.filter(is_published=True).exists(),
-             "أضف رابطًا يثبت الشهادة لرفع مصداقيتها"),
+             "أضف رابطًا يثبت الشهادة لرفع مصداقيتها", "/dashboard/content/testimonials"),
         item("resume", "الخبرات والمؤهلات",
              Experience.objects.exists() or Education.objects.exists()
              or Certification.objects.exists(),
-             "تظهر في صفحة «نبذة»"),
+             "تظهر في صفحة «نبذة»", "/dashboard/content/about"),
         item("covers", "صور أغلفة المشاريع",
              not Project.objects.filter(is_published=True, cover_image__isnull=True).exists(),
-             "المشروع بلا غلاف يظهر بمربع فارغ"),
+             "المشروع بلا غلاف يظهر بمربع فارغ", "/dashboard/content/projects"),
         item("case_studies", "دراسات الحالة",
              CaseStudy.objects.filter(is_published=True).exists(),
-             "أقوى دليل على قدرتك — ابدأ بمشروع واحد"),
+             "أقوى دليل على قدرتك — ابدأ بمشروع واحد", "/dashboard/content/case-studies"),
         item("social", "روابط التواصل الاجتماعي",
-             SocialLink.objects.filter(is_active=True).exists()),
+             SocialLink.objects.filter(is_active=True).exists(), "", "/dashboard/content/about"),
         item("faq", "تفعيل الأسئلة الشائعة",
              FAQ.objects.filter(is_active=True).exists(),
-             "راجع الإجابات المزروعة أولًا فهي التزامات تجارية"),
+             "راجع الإجابات المزروعة أولًا فهي التزامات تجارية", "/dashboard/content/faq"),
         item("seo", "إعدادات SEO الافتراضية",
-             seo.default_seo_title_ar and seo.default_seo_description_ar),
+             seo.default_seo_title_ar and seo.default_seo_description_ar, "",
+             "/dashboard/settings?tab=seo"),
         # يقيس صفحات الخدمات والحلول وحدها؛ كان اسمه «استكمال المسودات» فبدا
         # مكتملًا مع وجود دراسات حالة ومقالات مسودة لا يحسبها (ST-04)
         item("drafts", "نشر صفحات الخدمات والحلول",
              not Service.objects.filter(is_published=False).exists(),
-             f"{Service.objects.filter(is_published=False).count()} صفحة خدمة أو حل غير منشورة"),
+             f"{Service.objects.filter(is_published=False).count()} صفحة خدمة أو حل غير منشورة",
+             "/dashboard/content/services"),
     ]
 
 
@@ -194,6 +207,19 @@ def build_crm() -> dict:
             }
         )
 
+    # مسار العملاء المحتملين المفتوح حسب المرحلة وبترتيبها — أين يتكدس العمل؟
+    # المراحل الفارغة تُعاد صفرًا كي يبقى شكل المسار ثابتًا
+    per_stage = dict(
+        Lead.objects.exclude(status__in=CLOSED_LEAD_STATUSES)
+        .values_list("status")
+        .annotate(c=Count("id"))
+    )
+    lead_pipeline = [
+        {"status": status.value, "label": status.label, "count": per_stage.get(status.value, 0)}
+        for status in LeadStatus
+        if status not in CLOSED_LEAD_STATUSES
+    ]
+
     return {
         "new_requests": cur_requests,
         "new_requests_delta_pct": req_delta,
@@ -206,6 +232,7 @@ def build_crm() -> dict:
         "follow_ups_today": follow_ups,
         "follow_ups_due_count": due.count(),
         "follow_ups_overdue_count": due.filter(due_at__date__lt=today).count(),
+        "lead_pipeline": lead_pipeline,
     }
 
 

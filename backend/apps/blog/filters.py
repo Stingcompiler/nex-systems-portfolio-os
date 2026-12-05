@@ -9,4 +9,6 @@ class PostFilter(filters.FilterSet):
 
     class Meta:
         model = Post
-        fields = ["is_featured"]
+        # status للوحة: «قيد المراجعة» و«المجدولة» من النظرة العامة تفتح القائمة مفلترة.
+        # الواجهة العامة لا تتأثر — get_queryset يقصرها على المنشور أصلًا
+        fields = ["is_featured", "status"]

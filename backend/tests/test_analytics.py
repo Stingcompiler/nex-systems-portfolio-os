@@ -163,6 +163,45 @@ def test_overview_counts_views_and_unique_visitors(api_client, seeded, make_user
     assert response.data["unique_visitors"] == 2
 
 
+def test_overview_compares_with_previous_period(api_client, seeded, make_user):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    PageView.objects.create(path="/ar", session_hash="now", device_type="desktop")
+    old = PageView.objects.create(path="/ar", session_hash="old", device_type="desktop")
+    # 40 يومًا مضت: داخل الثلاثين السابقة لا الحالية
+    PageView.objects.filter(pk=old.pk).update(created_at=timezone.now() - timedelta(days=40))
+
+    admin = make_user(email="a@example.com", role="super_admin", is_superuser=True)
+    _login(api_client, admin)
+    data = api_client.get(OVERVIEW, {"range": "30d"}).data
+    assert data["page_views"] == 1
+    assert data["previous"]["page_views"] == 1
+    assert set(data["previous"]) == {"page_views", "unique_visitors", "leads", "requests"}
+
+
+def test_funnel_follows_one_cohort_of_requests(api_client, seeded, make_user):
+    from apps.crm.models import Client, Lead, ProjectRequest
+
+    converted = Lead.objects.create(name="تحوّل")
+    Client.objects.create(name="تحوّل", lead=converted)
+    open_lead = Lead.objects.create(name="مفتوح")
+    ProjectRequest.objects.create(name="أ", status="new", lead=converted)
+    ProjectRequest.objects.create(name="ب", status="new", lead=open_lead)
+    unlinked = ProjectRequest.objects.create(name="ج", status="new")
+    # الإشارة تنشئ عميلًا محتملًا لكل طلب؛ طلب فُصل عن عميله يُحاكي حذفه
+    ProjectRequest.objects.filter(pk=unlinked.pk).update(lead=None)
+    ProjectRequest.objects.create(name="مسودة", status="draft")
+    # عميل محتمل بلا طلب (من رسالة مثلًا) لا يدخل المسار
+    Lead.objects.create(name="من رسالة")
+
+    admin = make_user(email="a@example.com", role="super_admin", is_superuser=True)
+    _login(api_client, admin)
+    data = api_client.get("/api/v1/analytics/funnel/").data
+    assert (data["requests"], data["leads"], data["clients"]) == (3, 2, 1)
+
+
 def test_devices_breakdown(api_client, seeded, make_user):
     PageView.objects.create(path="/", session_hash="a", device_type="mobile")
     PageView.objects.create(path="/", session_hash="b", device_type="mobile")

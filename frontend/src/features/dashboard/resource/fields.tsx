@@ -5,9 +5,13 @@ import { CircleAlert, GripVertical, ImageOff, Plus, Trash2, X } from 'lucide-rea
 import { createContext, useContext, useState, type ReactNode } from 'react';
 
 import { PasswordInput } from '@/components/ui/password-input';
-import { MediaPickerDialog, MediaThumb, type MediaItem } from '@/features/dashboard/media/media-picker';
+import {
+  MediaPickerDialog,
+  MediaThumb,
+  type MediaItem,
+} from '@/features/dashboard/media/media-picker';
 import { useRelationOptions } from '@/features/dashboard/resource/use-resource';
-import type { FieldConfig, SubField } from '@/features/dashboard/resource/types';
+import type { FieldConfig, FieldCounter, SubField } from '@/features/dashboard/resource/types';
 import { api } from '@/lib/api/client';
 import { cn } from '@/lib/utils/cn';
 
@@ -70,6 +74,60 @@ function Wrapper({
   );
 }
 
+// --------------------------------------------------------------- العدّاد
+
+/** عدّ الكلمات كما يعدّها الخادم (count_words): الوسوم تُزال ثم يُقسَّم على الفراغات. */
+export function countWords(value: string): number {
+  return value
+    .replace(/<[^>]*>/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean).length;
+}
+
+/**
+ * عدّاد تحت الحقل: يقول الرقم والحد معًا («78 كلمة — المقترح للنشر 100») بدل
+ * أن يكتشف الكاتب الحد من تنبيه «ما ينقص قبل النشر» بعد الحفظ.
+ */
+function FieldCounterHint({ counter, text }: { counter: FieldCounter; text: string }) {
+  const count = counter.unit === 'words' ? countWords(text) : text.trim().length;
+  const unit = counter.unit === 'words' ? 'كلمة' : 'حرفًا';
+  const short = counter.min !== undefined && count < counter.min;
+  const over = counter.max !== undefined && count > counter.max;
+
+  return (
+    <p
+      className={cn(
+        'mt-1 flex items-center gap-1.5 text-xs',
+        short || over ? 'font-medium' : 'text-muted',
+      )}
+    >
+      {/* النقطة تلفت النظر دون لون نص منخفض التباين */}
+      {short || over ? (
+        <span className="size-2 rounded-full bg-warning" aria-hidden="true" />
+      ) : null}
+      <span>
+        <span className="num">{count}</span> {unit}
+        {short ? (
+          <>
+            {' '}
+            — المقترح للنشر <span className="num">{counter.min}</span> على الأقل
+          </>
+        ) : over ? (
+          <>
+            {' '}
+            — الأفضل ألا يتجاوز <span className="num">{counter.max}</span>
+          </>
+        ) : counter.max !== undefined ? (
+          <>
+            {' '}
+            من <span className="num">{counter.max}</span>
+          </>
+        ) : null}
+      </span>
+    </p>
+  );
+}
+
 function firstError(errors: Record<string, string[]>, ...keys: string[]) {
   for (const key of keys) {
     if (errors[key]?.length) return errors[key][0];
@@ -79,7 +137,13 @@ function firstError(errors: Record<string, string[]>, ...keys: string[]) {
 
 // --------------------------------------------------------------- ثنائي اللغة
 
-function BilingualField({ field, values, setValue, errors, multiline }: FieldProps & { multiline: boolean }) {
+function BilingualField({
+  field,
+  values,
+  setValue,
+  errors,
+  multiline,
+}: FieldProps & { multiline: boolean }) {
   const [lang, setLang] = useState<'ar' | 'en'>('ar');
   const key = `${field.name}_${lang}`;
   const id = `field-${key}`;
@@ -121,6 +185,9 @@ function BilingualField({ field, values, setValue, errors, multiline }: FieldPro
         aria-invalid={Boolean(error)}
         className={cn(INPUT, multiline && 'min-h-28 py-2 leading-relaxed')}
       />
+      {field.counter && (!field.counter.arabicOnly || lang === 'ar') ? (
+        <FieldCounterHint counter={field.counter} text={String(values[key] ?? '')} />
+      ) : null}
     </Wrapper>
   );
 }
@@ -222,9 +289,7 @@ function MediaListField({ field, values, setValue, errors }: FieldProps) {
   function updateItem(index: number, key: keyof GalleryItem, value: unknown) {
     setValue(
       field.name,
-      items.map((item, position) =>
-        position === index ? { ...item, [key]: value } : item,
-      ),
+      items.map((item, position) => (position === index ? { ...item, [key]: value } : item)),
     );
   }
 
@@ -285,7 +350,10 @@ function MediaListField({ field, values, setValue, errors }: FieldProps) {
                 <button
                   type="button"
                   onClick={() =>
-                    setValue(field.name, items.filter((_, position) => position !== index))
+                    setValue(
+                      field.name,
+                      items.filter((_, position) => position !== index),
+                    )
                   }
                   aria-label="حذف الصورة"
                   className="rounded px-2 py-1 text-muted hover:text-danger"
@@ -330,12 +398,7 @@ function RelationField({ field, values, setValue, errors }: FieldProps) {
   if (field.multiple) {
     const selected = (values[field.name] as number[]) ?? [];
     return (
-      <Wrapper
-        id={id}
-        label={field.label}
-        help={field.help}
-        error={firstError(errors, field.name)}
-      >
+      <Wrapper id={id} label={field.label} help={field.help} error={firstError(errors, field.name)}>
         <div
           id={id}
           role="group"
@@ -460,7 +523,10 @@ function JsonListField({ field, values, setValue, errors }: FieldProps) {
                 <button
                   type="button"
                   onClick={() =>
-                    setValue(field.name, items.filter((_, position) => position !== index))
+                    setValue(
+                      field.name,
+                      items.filter((_, position) => position !== index),
+                    )
                   }
                   aria-label="حذف العنصر"
                   className="rounded px-2 py-1 text-muted hover:text-danger"
@@ -585,7 +651,13 @@ export function ResourceField(props: FieldProps) {
 
     case 'select':
       return (
-        <Wrapper id={id} label={field.label} help={field.help} required={field.required} error={error}>
+        <Wrapper
+          id={id}
+          label={field.label}
+          help={field.help}
+          required={field.required}
+          error={error}
+        >
           <select
             id={id}
             value={String(value ?? '')}
@@ -604,7 +676,13 @@ export function ResourceField(props: FieldProps) {
 
     case 'textarea':
       return (
-        <Wrapper id={id} label={field.label} help={field.help} required={field.required} error={error}>
+        <Wrapper
+          id={id}
+          label={field.label}
+          help={field.help}
+          required={field.required}
+          error={error}
+        >
           <textarea
             id={id}
             rows={4}
@@ -612,12 +690,21 @@ export function ResourceField(props: FieldProps) {
             onChange={(event) => setValue(field.name, event.target.value)}
             className={cn(INPUT, 'min-h-24 py-2')}
           />
+          {field.counter ? (
+            <FieldCounterHint counter={field.counter} text={String(value ?? '')} />
+          ) : null}
         </Wrapper>
       );
 
     case 'password':
       return (
-        <Wrapper id={id} label={field.label} help={field.help} required={field.required} error={error}>
+        <Wrapper
+          id={id}
+          label={field.label}
+          help={field.help}
+          required={field.required}
+          error={error}
+        >
           <PasswordInput
             id={id}
             // كلمة مرور لحساب آخر: لا يملؤها مدير كلمات المرور بكلمة المدير نفسه
@@ -633,7 +720,13 @@ export function ResourceField(props: FieldProps) {
 
     case 'datetime':
       return (
-        <Wrapper id={id} label={field.label} help={field.help} required={field.required} error={error}>
+        <Wrapper
+          id={id}
+          label={field.label}
+          help={field.help}
+          required={field.required}
+          error={error}
+        >
           <input
             id={id}
             type="datetime-local"
@@ -669,7 +762,13 @@ export function ResourceField(props: FieldProps) {
       const isLatin = ['url', 'email', 'number', 'decimal', 'date'].includes(field.type);
 
       return (
-        <Wrapper id={id} label={field.label} help={field.help} required={field.required} error={error}>
+        <Wrapper
+          id={id}
+          label={field.label}
+          help={field.help}
+          required={field.required}
+          error={error}
+        >
           <input
             id={id}
             type={inputType}

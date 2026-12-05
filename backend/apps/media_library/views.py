@@ -2,7 +2,7 @@ from django.db.models import ProtectedError
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
-from rest_framework.parsers import FormParser, MultiPartParser
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 
 from apps.core.mixins import AuditLogMixin
@@ -14,6 +14,7 @@ from apps.media_library.serializers import (
     MediaFolderSerializer,
     MediaUploadSerializer,
 )
+from apps.media_library.usage import find_usages, usage_total
 
 
 @extend_schema_view(
@@ -53,11 +54,30 @@ class MediaFileViewSet(AuditLogMixin, viewsets.ModelViewSet):
     permission_classes = [HasDashboardPermission]
     required_permissions = ["core.manage_media"]
     pagination_class = LargePagination
-    parser_classes = [MultiPartParser, FormParser]
+    # JSON لتعديل العنوان والنص البديل من اللوحة؛ كان PATCH بـ JSON يُرفض (415)
+    parser_classes = [JSONParser, MultiPartParser, FormParser]
     filterset_fields = ["file_type", "folder"]
     search_fields = ["original_name", "title_ar", "title_en", "alt_ar", "alt_en"]
     ordering_fields = ["created_at", "size", "original_name"]
     http_method_names = ["get", "patch", "delete", "post", "head", "options"]
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        params = self.request.query_params
+        # صور بلا نص بديل عربي: تُقرأ لقارئ الشاشة فارغة وتضعف الفهرسة
+        if params.get("missing_alt") == "true":
+            queryset = queryset.filter(file_type=MediaFile.FileType.IMAGE, alt_ar="")
+        # ملفات خارج أي مجلد (جذر المكتبة)
+        if params.get("in_root") == "true":
+            queryset = queryset.filter(folder__isnull=True)
+        return queryset
+
+    @extend_schema(summary="أين يُستخدم الملف")
+    @action(detail=True, methods=["get"], url_path="usages")
+    def usages(self, request, pk=None):
+        media = self.get_object()
+        items = find_usages(media)
+        return Response({"count": len(items), "results": items})
 
     def get_serializer_class(self):
         if self.action == "upload":
@@ -94,14 +114,17 @@ class MediaFileViewSet(AuditLogMixin, viewsets.ModelViewSet):
     def destroy(self, request, *args, **kwargs):
         media = self.get_object()
         forced = request.query_params.get("force") == "true"
+        # العدّ من العلاقات الفعلية: عمود usage_count لا يُحدَّث فكان صفرًا دائمًا
+        in_use = max(usage_total(media), media.usage_count)
 
-        if media.usage_count > 0 and not forced:
+        if in_use > 0 and not forced:
             return Response(
                 {
                     "detail": (
-                        f"هذا الملف مستخدم في {media.usage_count} عنصرًا. "
+                        f"هذا الملف مستخدم في {in_use} عنصرًا. "
                         "أضف force=true للحذف رغم ذلك."
                     ),
+                    "usage_count": in_use,
                     "code": "media_in_use",
                     "errors": {},
                 },

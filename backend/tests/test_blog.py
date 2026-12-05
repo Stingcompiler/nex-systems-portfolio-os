@@ -330,3 +330,15 @@ def _rows(response):
     """يتعامل مع القوائم المرقّمة والقوائم المباشرة معًا."""
     data = response.data
     return data["results"] if isinstance(data, dict) and "results" in data else data
+
+
+def test_dashboard_filters_posts_by_status(api_client, content_manager):
+    # بطاقات النظرة العامة تفتح القائمة مفلترة: «قيد المراجعة» لا تعرض المنشور
+    post = Post.objects.first()
+    post.status = Post.Status.IN_REVIEW
+    post.save()
+    _login(api_client, content_manager)
+
+    response = api_client.get(POSTS_URL, {"status": "in_review", "full": "true"})
+    assert response.status_code == 200
+    assert [item["slug"] for item in response.data["results"]] == [post.slug]

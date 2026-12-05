@@ -123,17 +123,31 @@ class OverviewView(AnalyticsView):
         from apps.crm.models import Lead, ProjectRequest
 
         start, days = self._range_start(request)
-        views = PageView.objects.filter(created_at__gte=start)
+        # الفترة السابقة بالطول نفسه: «1,200 مشاهدة» بلا مقارنة لا تقول هل هذا جيد
+        previous_start = start - timedelta(days=days)
+
+        def window(since, until=None):
+            views = PageView.objects.filter(created_at__gte=since)
+            leads = Lead.objects.filter(created_at__gte=since)
+            requests = ProjectRequest.objects.filter(created_at__gte=since).exclude(
+                status="draft"
+            )
+            if until is not None:
+                views = views.filter(created_at__lt=until)
+                leads = leads.filter(created_at__lt=until)
+                requests = requests.filter(created_at__lt=until)
+            return {
+                "page_views": views.count(),
+                "unique_visitors": views.values("session_hash").distinct().count(),
+                "leads": leads.count(),
+                "requests": requests.count(),
+            }
 
         return Response({
             "range_days": days,
-            "page_views": views.count(),
-            "unique_visitors": views.values("session_hash").distinct().count(),
+            **window(start),
+            "previous": window(previous_start, start),
             "members": User.objects.filter(role="member").count(),
-            "leads": Lead.objects.filter(created_at__gte=start).count(),
-            "requests": ProjectRequest.objects.filter(
-                created_at__gte=start
-            ).exclude(status="draft").count(),
             "published_posts": Post.objects.filter(status="published").count(),
         })
 
@@ -222,3 +236,28 @@ class RequestsByStatusView(AnalyticsView):
             .order_by("-count")
         )
         return Response(list(rows))
+
+
+class FunnelView(AnalyticsView):
+    """مسار الطلبات في المدة: طلب ← عميل محتمل ← عميل.
+
+    مجموعة واحدة تُتابَع (الطلبات المُرسلة في المدة) لا أعداد منفصلة لكل
+    مرحلة — العميل المحتمل الذي جاء من رسالة تواصل لا يُحسب «تحويلًا» لطلب.
+    """
+
+    @extend_schema(summary="مسار التحويل", responses={200: OpenApiTypes.OBJECT})
+    def get(self, request):
+        from apps.crm.models import ProjectRequest
+
+        start, days = self._range_start(request)
+        cohort = ProjectRequest.objects.filter(created_at__gte=start).exclude(status="draft")
+        with_lead = cohort.filter(lead__isnull=False)
+        return Response({
+            "range_days": days,
+            "requests": cohort.count(),
+            "leads": with_lead.values("lead").distinct().count(),
+            "clients": with_lead.filter(lead__client__isnull=False)
+            .values("lead")
+            .distinct()
+            .count(),
+        })

@@ -39,6 +39,7 @@ const PLATFORM_ICONS: Record<string, LucideIcon> = {
 const PLATFORM_LINKS = [
   { href: '/services', key: 'services' },
   { href: '/solutions', key: 'solutions' },
+  { href: '/products', key: 'products' },
   { href: '/projects', key: 'projects' },
   { href: '/case-studies', key: 'caseStudies' },
   { href: '/about', key: 'about' },

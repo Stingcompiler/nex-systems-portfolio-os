@@ -16,10 +16,15 @@ class ProjectFilter(filters.FilterSet):
     technology = filters.CharFilter(field_name="technologies__slug", lookup_expr="iexact")
     service = filters.CharFilter(field_name="services__slug", lookup_expr="iexact")
     year = filters.NumberFilter(field_name="completed_at", lookup_expr="year")
+    is_product = filters.BooleanFilter(method="filter_is_product")
 
     class Meta:
         model = Project
-        fields = ["sector", "project_type", "status", "is_featured", "is_product"]
+        fields = ["sector", "project_type", "status", "is_featured", "offering"]
+
+    def filter_is_product(self, queryset, name, value):
+        client = Project.Offering.CLIENT
+        return queryset.exclude(offering=client) if value else queryset.filter(offering=client)
 
 
 class CaseStudyFilter(filters.FilterSet):

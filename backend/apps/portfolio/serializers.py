@@ -140,6 +140,7 @@ class ProjectListSerializer(serializers.ModelSerializer):
     project_type_display = ChoiceLabelField("project_type", PROJECT_TYPE_LABELS_EN)
     client_name = serializers.CharField(source="public_client_name", read_only=True)
     has_case_study = serializers.SerializerMethodField()
+    is_product = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = Project
@@ -147,7 +148,7 @@ class ProjectListSerializer(serializers.ModelSerializer):
             "id", "title", "slug", "summary", "cover_image",
             "sector", "sector_display", "project_type", "project_type_display",
             "status", "technologies", "client_name", "completed_at",
-            "is_featured", "is_product", "has_case_study", "live_url",
+            "is_featured", "is_product", "offering", "has_case_study", "live_url",
         ]
 
     def get_has_case_study(self, project: Project) -> bool:
@@ -162,9 +163,13 @@ class ProjectDetailSerializer(ProjectListSerializer):
     seo = serializers.SerializerMethodField()
     #: يتجاوز عمود view_count عمدًا — انظر get_view_count
     view_count = serializers.SerializerMethodField()
+    product_steps = TranslatedJSONField()
+    product_features = TranslatedJSONField()
+    product_faqs = TranslatedJSONField()
 
     class Meta(ProjectListSerializer.Meta):
         fields = ProjectListSerializer.Meta.fields + [
+            "product_steps", "product_features", "product_faqs",
             "description", "images", "video_url",
             "github_url", "play_store_url", "app_store_url",
             "case_study_slug", "view_count", "seo", "published_at",
@@ -213,8 +218,43 @@ class ProjectImageAdminSerializer(serializers.ModelSerializer):
         fields = ["id", "image", "image_detail", "caption_ar", "caption_en"]
 
 
+#: مفاتيح كل عنصر في قوائم صفحة المنتج — ما سواها يُرفض لا يُخزَّن صامتًا
+PRODUCT_LIST_KEYS = {
+    "product_steps": ("title", "body"),
+    "product_features": ("title", "body"),
+    "product_faqs": ("question", "answer"),
+}
+
+
+def _validate_product_list(value, keys: tuple[str, str]):
+    if not isinstance(value, list):
+        raise serializers.ValidationError("يجب أن تكون قائمة.")
+    allowed = {f"{key}_{lang}" for key in keys for lang in ("ar", "en")}
+    cleaned = []
+    for item in value:
+        if not isinstance(item, dict) or set(item) - allowed:
+            raise serializers.ValidationError("عنصر غير صالح في القائمة.")
+        item = {key: str(text).strip() for key, text in item.items() if text is not None}
+        # عنصر بلا عنوان بأي لغة فراغ تُرك من اللوحة: يُسقط
+        if item.get(f"{keys[0]}_ar") or item.get(f"{keys[0]}_en"):
+            cleaned.append(item)
+    if len(cleaned) > 30:
+        raise serializers.ValidationError("الحد 30 عنصرًا.")
+    return cleaned
+
+
 class ProjectAdminSerializer(serializers.ModelSerializer):
     images = ProjectImageAdminSerializer(many=True, required=False)
+    is_product = serializers.BooleanField(read_only=True)
+
+    def validate_product_steps(self, value):
+        return _validate_product_list(value, PRODUCT_LIST_KEYS["product_steps"])
+
+    def validate_product_features(self, value):
+        return _validate_product_list(value, PRODUCT_LIST_KEYS["product_features"])
+
+    def validate_product_faqs(self, value):
+        return _validate_product_list(value, PRODUCT_LIST_KEYS["product_faqs"])
 
     class Meta:
         model = Project

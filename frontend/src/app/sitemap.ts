@@ -14,6 +14,7 @@ const STATIC_PAGES: { path: string; priority: number; changeFrequency: 'daily' |
   { path: '', priority: 1, changeFrequency: 'weekly' },
   { path: '/services', priority: 0.9, changeFrequency: 'weekly' },
   { path: '/solutions', priority: 0.9, changeFrequency: 'weekly' },
+  { path: '/products', priority: 0.9, changeFrequency: 'weekly' },
   { path: '/projects', priority: 0.8, changeFrequency: 'weekly' },
   { path: '/case-studies', priority: 0.8, changeFrequency: 'monthly' },
   { path: '/blog', priority: 0.8, changeFrequency: 'daily' },
@@ -67,6 +68,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...projects.results.flatMap((project) =>
       entriesFor(`/projects/${project.slug}`, { priority: 0.7, changeFrequency: 'monthly' }),
     ),
+    ...projects.results
+      .filter((project) => project.is_product)
+      .flatMap((project) =>
+        entriesFor(`/products/${project.slug}`, { priority: 0.9, changeFrequency: 'monthly' }),
+      ),
     ...caseStudies.results.flatMap((caseStudy) =>
       entriesFor(`/case-studies/${caseStudy.slug}`, {
         priority: 0.7,

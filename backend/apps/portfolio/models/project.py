@@ -79,12 +79,27 @@ class Project(
 
     completed_at = models.DateField("تاريخ الإنجاز", null=True, blank=True)
     is_featured = models.BooleanField("مميز", default=False, db_index=True)
-    # منتج تملكه ستينج سيستم وتشغّله (فيزانو…) لا عمل نُفّذ لعميل: يُميَّز في
-    # «أعمالنا» بمرشح وشارة — يثبت أننا نبني منتجات ونشغّلها لا مواقع فقط
-    is_product = models.BooleanField(
-        "منتج نملكه", default=False, db_index=True,
-        help_text="منتج تملكه ستينج سيستم وتديره، لا مشروع لعميل.",
+
+    class Offering(models.TextChoices):
+        CLIENT = "client", "مشروع لعميل"
+        PRODUCT = "product", "منتج نملكه"
+        CLIENT_PRODUCT = "client_product", "مشروع لعميل نقدّمه منتجًا جاهزًا"
+
+    # «منتج نملكه» (فيزانو…) يثبت أننا نبني منتجات ونشغّلها؛ «مشروع لعميل
+    # نقدّمه منتجًا» نُفّذ لعميل ثم صار حلًا جاهزًا لغيره (EUST). كلاهما يظهر في
+    # قسم المنتجات، لكن الثاني يبقى مشروع عميل: اسمه يخضع للإذن والتجهيل.
+    offering = models.CharField(
+        "نوع العرض", max_length=20, choices=Offering.choices, default=Offering.CLIENT,
+        db_index=True,
     )
+
+    # ---- صفحة المنتج (تظهر حين يكون المشروع منتجًا)
+    #: [{title_ar, title_en, body_ar, body_en}] — رحلة العمل خطوة بخطوة
+    product_steps = models.JSONField("خطوات رحلة العمل", default=list, blank=True)
+    #: [{title_ar, title_en, body_ar, body_en}] — وحدات النظام
+    product_features = models.JSONField("وحدات النظام", default=list, blank=True)
+    #: [{question_ar, question_en, answer_ar, answer_en}]
+    product_faqs = models.JSONField("أسئلة المنتج", default=list, blank=True)
 
     class Meta:
         verbose_name = "مشروع"
@@ -100,7 +115,7 @@ class Project(
             self.slug = unique_slug(self, self.title_en or self.title_ar)
         # المنتج المملوك لا عميل له يُستأذن: «اسم العميل» فيه اسم العلامة أو
         # المالك، فلا يمر بمنطق الإذن والتجهيل الخاص بمشاريع العملاء (ST-05)
-        if self.is_product:
+        if self.is_own_product:
             self.is_anonymized = False
         # لا يُعرض اسم العميل إطلاقًا بلا إذن صريح
         elif not self.client_permission:
@@ -116,8 +131,17 @@ class Project(
         super().save(*args, **kwargs)
 
     @property
+    def is_product(self) -> bool:
+        """يظهر في قسم المنتجات: منتجنا أو مشروع عميل نقدّمه منتجًا."""
+        return self.offering != self.Offering.CLIENT
+
+    @property
+    def is_own_product(self) -> bool:
+        return self.offering == self.Offering.PRODUCT
+
+    @property
     def public_client_name(self) -> str:
-        if self.is_product:
+        if self.is_own_product:
             return self.client_name
         return self.client_name if self.client_permission and not self.is_anonymized else ""
 

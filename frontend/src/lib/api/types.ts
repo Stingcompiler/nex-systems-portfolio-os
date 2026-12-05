@@ -79,6 +79,7 @@ export type SectionKey =
   | 'stats'
   | 'services'
   | 'solutions'
+  | 'products'
   | 'projects'
   | 'case_studies'
   | 'process'
@@ -215,9 +216,23 @@ export interface ProjectListItem {
   client_name: string;
   completed_at: string | null;
   is_featured: boolean;
+  /** يظهر في قسم المنتجات: منتجنا أو مشروع عميل نقدّمه منتجًا */
   is_product: boolean;
+  offering: ProjectOffering;
   has_case_study: boolean;
   live_url: string;
+}
+
+export type ProjectOffering = 'client' | 'product' | 'client_product';
+
+export interface ProductItem {
+  title: string;
+  body?: string;
+}
+
+export interface ProductFaq {
+  question: string;
+  answer?: string;
 }
 
 export interface ProjectImage {
@@ -228,6 +243,9 @@ export interface ProjectImage {
 }
 
 export interface ProjectDetail extends ProjectListItem {
+  product_steps: ProductItem[];
+  product_features: ProductItem[];
+  product_faqs: ProductFaq[];
   description: string;
   images: ProjectImage[];
   video_url: string;

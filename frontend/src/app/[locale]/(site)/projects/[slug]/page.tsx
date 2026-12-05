@@ -187,6 +187,12 @@ export default async function ProjectDetailPage({
                 </>
               ) : null}
 
+              {project.is_product ? (
+                <ButtonLink href={`/products/${project.slug}`} className="mt-6 w-full">
+                  {t('productPage')}
+                </ButtonLink>
+              ) : null}
+
               {project.case_study_slug ? (
                 <ButtonLink
                   href={`/case-studies/${project.case_study_slug}`}

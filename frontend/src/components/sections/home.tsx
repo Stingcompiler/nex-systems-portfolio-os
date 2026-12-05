@@ -8,6 +8,8 @@ import {
   StatCard,
 } from '@/components/content/cards';
 import { FaqList } from '@/components/content/faq-list';
+import { ProductFilter } from '@/components/content/product-filter';
+import { ProductCard, ReadyOrCustom } from '@/components/content/products';
 import { CoverImage, TechLogo } from '@/components/content/media';
 import { CardGrid } from '@/components/ui/card-grid';
 import { NewsletterForm } from '@/features/newsletter/newsletter-form';
@@ -288,6 +290,50 @@ export async function ServicesSection({
           <ServiceCard key={service.id} service={service} basePath={basePath} />
         ))}
       </CardGrid>
+    </Section>
+  );
+}
+
+/** «أنظمة جاهزة لقطاعك»: المنتجات بمرشح قطاعات، ثم «جاهز أم مخصّص؟». */
+export async function ProductsSection({
+  section,
+  products,
+  index,
+}: SectionProps & { products: ProjectListItem[] }) {
+  if (!products.length) return null;
+
+  const [t, tCommon] = await Promise.all([
+    getTranslations('products'),
+    getTranslations('common'),
+  ]);
+  const sectors = Array.from(
+    new Map(
+      products
+        .filter((product) => product.sector !== 'general')
+        .map((product) => [product.sector, product.sector_display]),
+    ),
+    ([value, label]) => ({ value, label }),
+  );
+
+  return (
+    <Section id="products">
+      <SectionHeader
+        title={await resolveTitle(section)}
+        subtitle={section.subtitle}
+        index={index}
+        action={<ViewAll href="/products" />}
+      />
+      <ProductFilter
+        sectors={sectors}
+        allLabel={tCommon('all')}
+        label={t('filterLabel')}
+        cards={products.map((product, position) => ({
+          key: product.id,
+          sector: product.sector,
+          node: <ProductCard product={product} priority={position < 3} />,
+        }))}
+      />
+      <ReadyOrCustom />
     </Section>
   );
 }

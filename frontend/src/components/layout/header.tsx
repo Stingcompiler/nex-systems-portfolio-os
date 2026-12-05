@@ -64,15 +64,16 @@ export async function Header({ settings }: { settings: SiteSettings | null }) {
           </span>
         </Link>
 
-        {/* «حلول لقطاعك» أولًا ثم ثلاثة روابط، من 1024px؛ الدرج يغطي ما دونها */}
+        {/* «المنتجات» ثم «حلول لقطاعك» ثم بقية الروابط، من 1024px؛ الدرج يغطي ما دونها */}
         <nav
           aria-label={t('menu')}
           className="hidden min-w-0 flex-1 items-center justify-center gap-1 lg:flex"
         >
+          <NavLinks items={items.slice(0, 1)} />
           {sectors.length ? (
             <SectorsMenu label={t('sectorsMenu')} sectors={sectors} allLabel={t('allSolutions')} />
           ) : null}
-          <NavLinks items={items} />
+          <NavLinks items={items.slice(1)} />
         </nav>
 
         {/* أدوات الزائر: المظهر (بتلميح يسمّيه)، اللغة مختصرة، والحساب لمن سجّل

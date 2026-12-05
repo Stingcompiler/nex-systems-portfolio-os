@@ -103,7 +103,11 @@ export async function ProjectCard({
 
       <div className="flex flex-1 flex-col p-6">
         <div className="mb-2 flex flex-wrap items-center gap-2">
-          {project.is_product ? <Badge tone="primary">{t('productBadge')}</Badge> : null}
+          {project.is_product ? (
+            <Badge tone="primary">
+              {t(project.offering === 'product' ? 'productBadge' : 'readyProductBadge')}
+            </Badge>
+          ) : null}
           {project.sector !== 'general' ? <Badge>{project.sector_display}</Badge> : null}
           <Badge>{project.project_type_display}</Badge>
           {/* بديل قسم «دراسات الحالة» على الرئيسية الذي كان يكرّر المشروع نفسه */}
@@ -126,7 +130,8 @@ export async function ProjectCard({
 
         <div className="mt-auto flex flex-wrap items-center justify-between gap-2 text-label text-muted">
           <span>
-            {project.client_name || (project.is_product ? t('ownProduct') : t('anonymous'))}
+            {project.client_name ||
+              (project.offering === 'product' ? t('ownProduct') : t('anonymous'))}
           </span>
           {project.completed_at ? (
             <time dateTime={project.completed_at} className="num inline">

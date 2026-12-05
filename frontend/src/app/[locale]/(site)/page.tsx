@@ -7,6 +7,7 @@ import {
   NewsletterSection,
   PostsSection,
   ProcessSection,
+  ProductsSection,
   ProjectsSection,
   SectorsSection,
   ServicesSection,
@@ -19,6 +20,7 @@ import {
   getFeaturedProjects,
   getLatestPosts,
   getProcessSteps,
+  getProjects,
   getSections,
   getServices,
   getSiteSettings,
@@ -40,6 +42,7 @@ const MIN_POSTS_ON_HOME = 3;
  */
 const FALLBACK_SECTION_KEYS: PageSection['key'][] = [
   'hero',
+  'products',
   'projects',
   'services',
   'solutions',
@@ -80,6 +83,7 @@ export default async function HomePage({
     services,
     solutions,
     projects,
+    products,
     processSteps,
     technologies,
     testimonials,
@@ -91,6 +95,7 @@ export default async function HomePage({
     getServices(locale, { page_size: 6 }),
     getSolutions(locale, { page_size: 6 }),
     getFeaturedProjects(locale),
+    getProjects(locale, { is_product: true, page_size: 24 }),
     getProcessSteps(locale),
     getTechnologies(locale),
     getTestimonials(locale),
@@ -99,6 +104,14 @@ export default async function HomePage({
   ]);
 
   const sections = loadedSections.length ? loadedSections : fallbackSections();
+  // المنتجات لها قسمها: «مشاريع مختارة» لا يكرر منتجنا ما دام قسم المنتجات ظاهرًا.
+  // مشروع العميل الذي نقدّمه منتجًا يبقى في الاثنين — هو عمل لعميل ومنتج معًا
+  const productsShown =
+    products.results.length > 0 &&
+    sections.some((section) => section.key === 'products' && section.is_visible);
+  const workProjects = productsShown
+    ? projects.filter((project) => project.offering !== 'product')
+    : projects;
   const featuredTechnologies = technologies.results.filter((item) => item.is_featured);
   // الأسئلة العامة كلها (عام، تكلفة، تنفيذ) — أسئلة خدمة بعينها تبقى في صفحتها
   const homeFaqs = faqs.filter((faq) => !faq.service);
@@ -142,10 +155,12 @@ export default async function HomePage({
         return (
           <SectorsSection section={section} solutions={solutions.results} locale={locale} />
         );
-      case 'projects':
+      case 'products':
         return (
-          <ProjectsSection section={section} projects={projects} locale={locale} />
+          <ProductsSection section={section} products={products.results} locale={locale} />
         );
+      case 'projects':
+        return <ProjectsSection section={section} projects={workProjects} locale={locale} />;
       case 'process':
         return (
           <ProcessSection section={section} steps={processSteps} locale={locale} />

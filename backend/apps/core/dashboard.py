@@ -174,12 +174,11 @@ def build_crm() -> dict:
         for index in range(7)
     ]
 
+    # المستحق = اليوم والمتأخر معًا: متابعة أمس التي لم تُنجز أولى من متابعة
+    # اليوم، وكانت تختفي من الشارة والقائمة بمجرد مرور منتصف الليل
+    due = FollowUp.objects.filter(status=FollowUpStatus.PENDING, due_at__date__lte=today)
     follow_ups = []
-    for follow_up in (
-        FollowUp.objects.filter(status=FollowUpStatus.PENDING, due_at__date=today)
-        .select_related("lead", "client")
-        .order_by("due_at")[:6]
-    ):
+    for follow_up in due.select_related("lead", "client").order_by("due_at")[:6]:
         target = follow_up.lead or follow_up.client
         follow_ups.append(
             {
@@ -187,6 +186,11 @@ def build_crm() -> dict:
                 "title": follow_up.title,
                 "target": getattr(target, "name", "") if target else "",
                 "due_at": follow_up.due_at.isoformat() if follow_up.due_at else None,
+                "overdue": bool(
+                    follow_up.due_at and timezone.localtime(follow_up.due_at).date() < today
+                ),
+                "lead_id": follow_up.lead_id,
+                "client_id": follow_up.client_id,
             }
         )
 
@@ -200,6 +204,8 @@ def build_crm() -> dict:
         "unanswered_oldest_days": oldest_days,
         "weekly_requests": weekly,
         "follow_ups_today": follow_ups,
+        "follow_ups_due_count": due.count(),
+        "follow_ups_overdue_count": due.filter(due_at__date__lt=today).count(),
     }
 
 

@@ -10,6 +10,8 @@ export type FieldType =
   | 'switch'
   | 'select'
   | 'date'
+  /** تاريخ ووقت بتوقيت المتصفح؛ يُرسل ISO بتوقيت UTC */
+  | 'datetime'
   | 'url'
   | 'email'
   | 'password'

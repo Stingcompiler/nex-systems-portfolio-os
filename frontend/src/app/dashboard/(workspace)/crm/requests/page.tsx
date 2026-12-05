@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Search, X } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 
 import { ListSkeleton } from '@/features/dashboard/list-skeleton';
@@ -223,14 +224,23 @@ export default function RequestsPage() {
                 </div>
               ) : null}
 
-              {selected.lead_id ? (
-                <a
-                  href={`/dashboard/crm/leads?open=${selected.lead_id}`}
-                  className="inline-block text-primary hover:underline"
+              <div className="flex flex-wrap gap-x-6 gap-y-2">
+                {/* المرفقات والردود في الصفحة الكاملة لا في الدرج */}
+                <Link
+                  href={`/dashboard/crm/requests/${selected.id}`}
+                  className="inline-flex min-h-11 items-center font-medium text-primary hover:underline"
                 >
-                  العميل المحتمل المرتبط ←
-                </a>
-              ) : null}
+                  الصفحة الكاملة للطلب ←
+                </Link>
+                {selected.lead_id ? (
+                  <Link
+                    href={`/dashboard/crm/leads?open=${selected.lead_id}`}
+                    className="inline-flex min-h-11 items-center text-primary hover:underline"
+                  >
+                    العميل المحتمل المرتبط ←
+                  </Link>
+                ) : null}
+              </div>
             </div>
           </div>
         </div>

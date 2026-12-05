@@ -41,7 +41,18 @@ interface CrmBlock {
   unanswered_messages: number;
   unanswered_oldest_days: number;
   weekly_requests: { date: string; value: number }[];
-  follow_ups_today: { id: number; title: string; target: string; due_at: string | null }[];
+  /** المستحق اليوم والمتأخر، أقدمها أولًا (6 على الأكثر) */
+  follow_ups_today: {
+    id: number;
+    title: string;
+    target: string;
+    due_at: string | null;
+    overdue?: boolean;
+    lead_id?: number | null;
+    client_id?: number | null;
+  }[];
+  follow_ups_due_count?: number;
+  follow_ups_overdue_count?: number;
 }
 
 interface MyPostsBlock {
@@ -188,19 +199,52 @@ function WeeklyChart({ series }: { series: CrmBlock['weekly_requests'] }) {
   );
 }
 
-function FollowUpsToday({ items }: { items: CrmBlock['follow_ups_today'] }) {
+function followUpHref(item: CrmBlock['follow_ups_today'][number]) {
+  if (item.lead_id) return `/dashboard/crm/leads?open=${item.lead_id}`;
+  if (item.client_id) return '/dashboard/crm/clients';
+  return '/dashboard/crm/follow-ups';
+}
+
+function FollowUpsToday({
+  items,
+  total,
+  overdue,
+}: {
+  items: CrmBlock['follow_ups_today'];
+  total: number;
+  overdue: number;
+}) {
   const timeFmt = new Intl.DateTimeFormat('ar', {
     hour: '2-digit',
     minute: '2-digit',
+    numberingSystem: 'latn',
+  });
+  const dateFmt = new Intl.DateTimeFormat('ar', {
+    day: 'numeric',
+    month: 'short',
     numberingSystem: 'latn',
   });
 
   return (
     <section className="rounded-xl border border-border bg-surface p-5 shadow-subtle">
       <div className="mb-4 flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">متابعات اليوم</h2>
+        <h2 className="text-sm font-semibold">
+          متابعات مستحقة
+          {overdue ? ' ' : null}
+          {overdue ? (
+            <span className="ms-2 rounded-full bg-danger-soft px-2 py-0.5 text-xs font-medium text-danger">
+              <span className="num">{overdue}</span> متأخرة
+            </span>
+          ) : null}
+        </h2>
         <Link href="/dashboard/crm/follow-ups" className="text-xs text-primary hover:underline">
-          الكل
+          {total > items.length ? (
+            <>
+              الكل (<span className="num">{total}</span>)
+            </>
+          ) : (
+            'الكل'
+          )}
         </Link>
       </div>
 
@@ -212,19 +256,31 @@ function FollowUpsToday({ items }: { items: CrmBlock['follow_ups_today'] }) {
       ) : (
         <ul className="flex flex-col divide-y divide-border">
           {items.map((item) => (
-            <li key={item.id} className="flex items-center gap-3 py-3">
-              <Clock3 className="size-6 shrink-0 text-warning" aria-hidden="true" />
-              <div className="min-w-0 flex-1">
-                <p className="truncate-line text-sm font-medium">{item.title || 'متابعة'}</p>
-                {item.target ? (
-                  <p className="truncate-line text-xs text-muted">{item.target}</p>
+            <li key={item.id}>
+              <Link
+                href={followUpHref(item)}
+                className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-3 hover:bg-surface-hover"
+              >
+                <Clock3
+                  className={`size-6 shrink-0 ${item.overdue ? 'text-danger' : 'text-warning'}`}
+                  aria-hidden="true"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate-line text-sm font-medium">{item.title || 'متابعة'}</p>
+                  {item.target ? (
+                    <p className="truncate-line text-xs text-muted">{item.target}</p>
+                  ) : null}
+                </div>
+                {item.due_at ? (
+                  <span
+                    className={`num shrink-0 text-xs ${item.overdue ? 'font-medium text-danger' : 'text-muted'}`}
+                  >
+                    {item.overdue
+                      ? dateFmt.format(new Date(item.due_at))
+                      : timeFmt.format(new Date(item.due_at))}
+                  </span>
                 ) : null}
-              </div>
-              {item.due_at ? (
-                <span className="num shrink-0 text-xs text-muted">
-                  {timeFmt.format(new Date(item.due_at))}
-                </span>
-              ) : null}
+              </Link>
             </li>
           ))}
         </ul>
@@ -262,7 +318,13 @@ function CrmSection({ crm }: { crm: CrmBlock }) {
               ? `${crm.pending_requests} بانتظار المراجعة`
               : signed(crm.new_requests_delta_pct, 'عن الشهر الماضي')
           }
-          tone={crm.pending_requests ? 'warning' : crm.new_requests_delta_pct >= 0 ? 'success' : 'danger'}
+          tone={
+            crm.pending_requests
+              ? 'warning'
+              : crm.new_requests_delta_pct >= 0
+                ? 'success'
+                : 'danger'
+          }
           icon={FileText}
           href="/dashboard/crm/requests"
         />
@@ -287,14 +349,22 @@ function CrmSection({ crm }: { crm: CrmBlock }) {
       </div>
       <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
         <WeeklyChart series={crm.weekly_requests} />
-        <FollowUpsToday items={crm.follow_ups_today} />
+        <FollowUpsToday
+          items={crm.follow_ups_today}
+          total={crm.follow_ups_due_count ?? crm.follow_ups_today.length}
+          overdue={crm.follow_ups_overdue_count ?? 0}
+        />
       </div>
     </section>
   );
 }
 
 function MyPostsSection({ posts }: { posts: MyPostsBlock }) {
-  const dateFmt = new Intl.DateTimeFormat('ar', { day: 'numeric', month: 'short', numberingSystem: 'latn' });
+  const dateFmt = new Intl.DateTimeFormat('ar', {
+    day: 'numeric',
+    month: 'short',
+    numberingSystem: 'latn',
+  });
   return (
     <section aria-label="مقالاتي" className="mb-8">
       <SectionTitle
@@ -307,7 +377,12 @@ function MyPostsSection({ posts }: { posts: MyPostsBlock }) {
         مقالاتي
       </SectionTitle>
       <div className={cn(GRID, 'mb-4')}>
-        <ActivityCard label="مسودات" value={posts.drafts} icon={PenLine} href="/dashboard/blog/posts" />
+        <ActivityCard
+          label="مسودات"
+          value={posts.drafts}
+          icon={PenLine}
+          href="/dashboard/blog/posts"
+        />
         <ActivityCard
           label="قيد المراجعة"
           value={posts.in_review}
@@ -316,7 +391,12 @@ function MyPostsSection({ posts }: { posts: MyPostsBlock }) {
           icon={Clock3}
           href="/dashboard/blog/posts"
         />
-        <ActivityCard label="مجدولة" value={posts.scheduled} icon={CalendarClock} href="/dashboard/blog/posts" />
+        <ActivityCard
+          label="مجدولة"
+          value={posts.scheduled}
+          icon={CalendarClock}
+          href="/dashboard/blog/posts"
+        />
         <ActivityCard
           label="منشورة"
           value={posts.published}
@@ -338,7 +418,15 @@ function MyPostsSection({ posts }: { posts: MyPostsBlock }) {
               <li key={post.id} className="flex items-center justify-between gap-3 py-3">
                 <span className="truncate-line min-w-0 text-sm font-medium">{post.title}</span>
                 <span className="flex shrink-0 items-center gap-3">
-                  <Badge tone={post.status === 'published' ? 'success' : post.status === 'in_review' ? 'warning' : 'default'}>
+                  <Badge
+                    tone={
+                      post.status === 'published'
+                        ? 'success'
+                        : post.status === 'in_review'
+                          ? 'warning'
+                          : 'default'
+                    }
+                  >
                     {post.status_display}
                   </Badge>
                   <span className="num text-xs text-muted">
@@ -369,7 +457,8 @@ function MarketingSection({
   analytics?: Summary['analytics'];
 }) {
   const last = marketing?.last_campaign;
-  const rate = (part: number) => (last && last.sent_count ? `${Math.round((part * 100) / last.sent_count)}%` : '—');
+  const rate = (part: number) =>
+    last && last.sent_count ? `${Math.round((part * 100) / last.sent_count)}%` : '—';
   return (
     <section aria-label="التسويق والزيارات" className="mb-8">
       <SectionTitle>التسويق والزيارات — آخر 30 يومًا</SectionTitle>
@@ -442,7 +531,10 @@ function MarketingSection({
           ) : (
             <p className="py-4 text-center text-sm text-muted">
               لم تُرسل أي حملة بعد.{' '}
-              <Link href="/dashboard/marketing/campaigns/new" className="text-primary hover:underline">
+              <Link
+                href="/dashboard/marketing/campaigns/new"
+                className="text-primary hover:underline"
+              >
                 أنشئ أول حملة
               </Link>
             </p>
@@ -471,7 +563,10 @@ function SiteSection({ site }: { site: NonNullable<Summary['site']> }) {
         aria-valuemax={100}
         aria-label="نسبة اكتمال الموقع"
       >
-        <div className="h-full rounded-full bg-brand transition-all" style={{ width: `${site.completion}%` }} />
+        <div
+          className="h-full rounded-full bg-brand transition-all"
+          style={{ width: `${site.completion}%` }}
+        />
       </div>
 
       <ul className="grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2 sm:[&>li:last-child:nth-child(odd)]:col-span-2">
@@ -483,8 +578,12 @@ function SiteSection({ site }: { site: NonNullable<Summary['site']> }) {
               <CircleDashed className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden="true" />
             )}
             <div className="min-w-0">
-              <p className={cn('text-sm', entry.done && 'text-muted line-through')}>{entry.label}</p>
-              {!entry.done && entry.hint ? <p className="mt-0.5 text-xs text-muted">{entry.hint}</p> : null}
+              <p className={cn('text-sm', entry.done && 'text-muted line-through')}>
+                {entry.label}
+              </p>
+              {!entry.done && entry.hint ? (
+                <p className="mt-0.5 text-xs text-muted">{entry.hint}</p>
+              ) : null}
             </div>
           </li>
         ))}
@@ -505,8 +604,16 @@ function SystemSection({ system }: { system: NonNullable<Summary['system']> }) {
     { label: 'أعضاء', value: system.members, href: '/dashboard/users' },
     { label: 'فريق اللوحة', value: system.staff, href: '/dashboard/users' },
     { label: 'بريد غير مؤكد', value: system.unverified, href: '/dashboard/users' },
-    { label: 'إشعارات غير مقروءة', value: system.unread_notifications, href: '/dashboard/notifications' },
-    { label: 'أحداث التدقيق اليوم', value: system.audit_events_today, href: '/dashboard/audit-logs' },
+    {
+      label: 'إشعارات غير مقروءة',
+      value: system.unread_notifications,
+      href: '/dashboard/notifications',
+    },
+    {
+      label: 'أحداث التدقيق اليوم',
+      value: system.audit_events_today,
+      href: '/dashboard/audit-logs',
+    },
   ];
   return (
     <section aria-label="النظام" className="mb-8">
@@ -539,14 +646,15 @@ export default function DashboardHomePage() {
   const { user } = useAuth();
 
   if (isLoading) {
-    return (
-      <ListSkeleton />
-    );
+    return <ListSkeleton />;
   }
 
   if (isError || !data) {
     return (
-      <div role="alert" className="rounded-xl border border-danger/30 bg-danger-soft p-8 text-center">
+      <div
+        role="alert"
+        className="rounded-xl border border-danger/30 bg-danger-soft p-8 text-center"
+      >
         <TriangleAlert className="mx-auto mb-3 size-8 text-danger" aria-hidden="true" />
         <p className="mb-4">{toApiError(error).detail}</p>
         <button
@@ -583,7 +691,11 @@ export default function DashboardHomePage() {
             <ActivityCard
               label="تعليقات بانتظار الإشراف"
               value={data.community.pending_comments}
-              delta={data.community.reported_comments ? `مبلّغ عنها: ${data.community.reported_comments}` : 'بانتظار مراجعتك'}
+              delta={
+                data.community.reported_comments
+                  ? `مبلّغ عنها: ${data.community.reported_comments}`
+                  : 'بانتظار مراجعتك'
+              }
               tone={data.community.reported_comments ? 'danger' : 'warning'}
               icon={MessageSquare}
               href="/dashboard/community/comments"

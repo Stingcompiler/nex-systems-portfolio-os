@@ -50,7 +50,12 @@ import { cn } from '@/lib/utils/cn';
 
 /** الأقسام حاضرة بحسب صلاحيات المستخدم — الغائب منها لا شارة له. */
 interface NavSummary {
-  crm?: { pending_requests: number; unanswered_messages: number; follow_ups_today: unknown[] };
+  crm?: {
+    pending_requests: number;
+    unanswered_messages: number;
+    follow_ups_today: unknown[];
+    follow_ups_due_count?: number;
+  };
   community?: { pending_comments: number; reported_comments: number };
 }
 
@@ -112,7 +117,9 @@ function useNavBadges(): Record<string, number> {
       ? {
           '/dashboard/crm/requests': crm.pending_requests,
           '/dashboard/crm/messages': crm.unanswered_messages,
-          '/dashboard/crm/follow-ups': crm.follow_ups_today?.length ?? 0,
+          // المستحق اليوم والمتأخر بعدده الكامل — القائمة نفسها مقصوصة على 6
+          '/dashboard/crm/follow-ups':
+            crm.follow_ups_due_count ?? crm.follow_ups_today?.length ?? 0,
         }
       : {}),
     ...(community
@@ -267,7 +274,9 @@ function useCollapsedGroups() {
 export function DashboardSidebar({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   const { can, user } = useAuth();
-  const isSuperAdmin = Boolean(user && (user.role === 'super_admin' || user.permissions.includes('*')));
+  const isSuperAdmin = Boolean(
+    user && (user.role === 'super_admin' || user.permissions.includes('*')),
+  );
   const badges = useNavBadges();
   const { collapsed, toggle } = useCollapsedGroups();
   const isActive = (href: string) =>
@@ -315,7 +324,10 @@ export function DashboardSidebar({ onNavigate }: { onNavigate?: () => void }) {
                   ) : null}
                   {hasActive ? null : (
                     <ChevronDown
-                      className={cn('size-3.5 transition-transform motion-reduce:transition-none', !open && 'rotate-90 rtl:-rotate-90')}
+                      className={cn(
+                        'size-3.5 transition-transform motion-reduce:transition-none',
+                        !open && 'rotate-90 rtl:-rotate-90',
+                      )}
                       aria-hidden="true"
                     />
                   )}

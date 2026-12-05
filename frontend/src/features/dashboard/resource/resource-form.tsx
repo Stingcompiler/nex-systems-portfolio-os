@@ -144,7 +144,7 @@ export function ResourceForm({
     // بقية الأنواع نصية (العمود NOT NULL مع blank=True) — بما فيها url و email
     // و select والحقول الثنائية — فيبقى الفراغ سلسلة فارغة "" لا null، وإلا
     // ردّ الخادم: "This field may not be null."
-    const EMPTY_TO_NULL = new Set(['number', 'decimal', 'date', 'relation', 'media']);
+    const EMPTY_TO_NULL = new Set(['number', 'decimal', 'date', 'datetime', 'relation', 'media']);
 
     const payload: Record<string, unknown> = {};
     for (const field of config.fields) {

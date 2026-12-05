@@ -519,6 +519,30 @@ function JsonListField({ field, values, setValue, errors }: FieldProps) {
   );
 }
 
+// --------------------------------------------------------------- التاريخ والوقت
+
+/**
+ * الخادم يرسل ISO بمنطقة زمنية (2026-12-05T21:00:00Z)، وحقل datetime-local
+ * يقبل وقتًا محليًا بلا منطقة (2026-12-06T00:00). كان الحقل `date` يعرض
+ * القيمة الكاملة فيبقى فارغًا، ويحفظ منتصف الليل فتضيع ساعة الجدولة.
+ */
+function toLocalInput(value: unknown): string {
+  if (!value) return '';
+  const date = new Date(String(value));
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = (part: number) => String(part).padStart(2, '0');
+  return (
+    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
+    `T${pad(date.getHours())}:${pad(date.getMinutes())}`
+  );
+}
+
+function fromLocalInput(value: string): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
 // --------------------------------------------------------------- الموزّع
 
 export function ResourceField(props: FieldProps) {
@@ -603,6 +627,21 @@ export function ResourceField(props: FieldProps) {
             onChange={(event) => setValue(field.name, event.target.value)}
             aria-invalid={Boolean(error)}
             className={INPUT}
+          />
+        </Wrapper>
+      );
+
+    case 'datetime':
+      return (
+        <Wrapper id={id} label={field.label} help={field.help} required={field.required} error={error}>
+          <input
+            id={id}
+            type="datetime-local"
+            dir="ltr"
+            value={toLocalInput(value)}
+            onChange={(event) => setValue(field.name, fromLocalInput(event.target.value))}
+            aria-invalid={Boolean(error)}
+            className={cn(INPUT, 'text-start')}
           />
         </Wrapper>
       );

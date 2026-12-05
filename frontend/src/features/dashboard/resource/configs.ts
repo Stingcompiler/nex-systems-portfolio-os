@@ -45,6 +45,13 @@ const TECH_CATEGORIES: SelectOption[] = [
 
 const SECTOR_MAP = Object.fromEntries(SECTORS.map((entry) => [entry.value, entry.label]));
 
+const OFFERINGS: SelectOption[] = [
+  { value: 'client', label: 'مشروع لعميل' },
+  { value: 'product', label: 'منتج نملكه' },
+  { value: 'client_product', label: 'مشروع لعميل نقدّمه منتجًا' },
+];
+const OFFERING_MAP = Object.fromEntries(OFFERINGS.map((entry) => [entry.value, entry.label]));
+
 const SEO_TAB = { key: 'seo', label: 'SEO' };
 const PUBLISH_TAB = { key: 'publish', label: 'النشر' };
 
@@ -170,15 +177,18 @@ export const projectsConfig: ResourceConfig = {
     { name: 'sector', label: 'القطاع', type: 'choice', map: SECTOR_MAP },
     { name: 'client_name', label: 'العميل' },
     { name: 'is_published', label: 'منشور', type: 'boolean' },
+    { name: 'offering', label: 'العرض', type: 'choice', map: OFFERING_MAP },
     { name: 'is_featured', label: 'مميز', type: 'boolean' },
   ],
   filters: [
+    { name: 'offering', label: 'العرض', options: OFFERINGS },
     { name: 'sector', label: 'القطاع', options: SECTORS },
     { name: 'project_type', label: 'النوع', options: PROJECT_TYPES },
   ],
   tabs: [
     { key: 'main', label: 'المحتوى' },
     { key: 'details', label: 'التفاصيل والروابط' },
+    { key: 'product', label: 'صفحة المنتج' },
     SEO_TAB,
     PUBLISH_TAB,
   ],
@@ -188,7 +198,7 @@ export const projectsConfig: ResourceConfig = {
     { name: 'description', label: 'الوصف الكامل', type: 'bilingual-textarea', tab: 'main' },
     { name: 'cover_image', label: 'صورة الغلاف', type: 'media', tab: 'main' },
     { name: 'images', label: 'معرض الصور', type: 'media-list', tab: 'main', full: true,
-      help: 'تظهر أسفل صفحة المشروع بالترتيب هنا. التعليق اختياري.' },
+      help: 'تظهر أسفل صفحة المشروع بالترتيب هنا. في صفحة المنتج تصير «جولة في الشاشات»: تعليق كل صورة اسمُ تبويبها، فاكتبه (الاستقبال، الخزينة…).' },
 
     { name: 'sector', label: 'القطاع', type: 'select', options: SECTORS, tab: 'details' },
     { name: 'project_type', label: 'نوع المشروع', type: 'select', options: PROJECT_TYPES, tab: 'details' },
@@ -198,8 +208,8 @@ export const projectsConfig: ResourceConfig = {
       help: 'بدون إذن يُعرض المشروع مجهّلًا تلقائيًا.' },
     { name: 'is_anonymized', label: 'عرض مجهّل', type: 'switch', tab: 'details',
       help: 'يخفي اسم العميل حتى مع إذنه. يُفعَّل تلقائيًا بلا إذن، ويُرفع تلقائيًا عند منح الإذن.' },
-    { name: 'is_product', label: 'منتج نملكه', type: 'switch', tab: 'details',
-      help: 'منتج تملكه ستينج سيستم وتديره (مثل فيزانو) لا مشروع لعميل: يظهر في مرشح «منتجاتنا» بشارة. «اسم العميل» فيه اسم العلامة، ولا يحتاج إذنًا ولا يُجهَّل.' },
+    { name: 'offering', label: 'نوع العرض', type: 'select', options: OFFERINGS, tab: 'details',
+      help: '«منتج نملكه»: نديره نحن (مثل فيزانو)؛ «اسم العميل» فيه اسم العلامة ولا يحتاج إذنًا. «مشروع لعميل نقدّمه منتجًا»: نُفّذ لعميل ونبيعه لغيره (مثل EUST)؛ يبقى اسم العميل خاضعًا للإذن. كلاهما يظهر في قسم المنتجات وله صفحة منتج.' },
     { name: 'completed_at', label: 'تاريخ الإنجاز', type: 'date', tab: 'details' },
     { name: 'technologies', label: 'التقنيات', type: 'relation', multiple: true,
       endpoint: '/technologies/', labelKey: 'name', tab: 'details' },
@@ -208,6 +218,24 @@ export const projectsConfig: ResourceConfig = {
     { name: 'play_store_url', label: 'رابط Google Play', type: 'url', tab: 'details' },
     { name: 'app_store_url', label: 'رابط App Store', type: 'url', tab: 'details' },
     { name: 'video_url', label: 'رابط الفيديو', type: 'url', tab: 'details' },
+
+    { name: 'product_steps', label: 'رحلة العمل', type: 'json-list', tab: 'product', full: true,
+      help: 'تظهر في صفحة المنتج شريطَ خطوات (من الاستقبال حتى التقارير مثلًا). 3 إلى 6 خطوات. لا تظهر الصفحة إلا لمشروع نوعه منتج.',
+      subFields: [
+        { name: 'title', label: 'الخطوة', type: 'bilingual-text' },
+        { name: 'body', label: 'سطر يشرحها', type: 'bilingual-text' },
+      ] },
+    { name: 'product_features', label: 'وحدات النظام', type: 'json-list', tab: 'product', full: true,
+      help: 'ما يشمله النظام فعلًا — وحدة لكل عنصر.',
+      subFields: [
+        { name: 'title', label: 'الوحدة', type: 'bilingual-text' },
+        { name: 'body', label: 'ما تفعله', type: 'bilingual-textarea' },
+      ] },
+    { name: 'product_faqs', label: 'أسئلة شائعة عن المنتج', type: 'json-list', tab: 'product', full: true,
+      subFields: [
+        { name: 'question', label: 'السؤال', type: 'bilingual-text' },
+        { name: 'answer', label: 'الجواب', type: 'bilingual-textarea' },
+      ] },
 
     ...seoFields,
     ...publishFields,

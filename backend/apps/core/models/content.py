@@ -27,6 +27,7 @@ class PageSection(TranslatableMixin, OrderableModel, TimeStampedModel):
         STATS = "stats", "الإحصائيات"
         SERVICES = "services", "الخدمات الرئيسية"
         SOLUTIONS = "solutions", "الحلول حسب القطاعات"
+        PRODUCTS = "products", "منتجات جاهزة"
         PROJECTS = "projects", "المشاريع المميزة"
         CASE_STUDIES = "case_studies", "دراسات الحالة"
         PROCESS = "process", "طريقة العمل"

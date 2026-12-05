@@ -599,7 +599,7 @@ def test_explicit_anonymity_survives_while_permission_stands(db):
 
 def test_products_filter_returns_only_our_products(api_client, db):
     _project(slug="client-work", title_ar="عمل لعميل")
-    _project(slug="our-product", title_ar="منتجنا", is_product=True)
+    _project(slug="our-product", title_ar="منتجنا", offering="product")
     response = api_client.get("/api/v1/projects/?is_product=true", **AR)
     assert response.status_code == 200
     results = response.data["results"]
@@ -652,13 +652,54 @@ def test_experience_saved_from_dashboard_keeps_its_texts(api_client, content, ma
 
 
 def test_owned_product_shows_its_brand_without_client_permission(db):
-    product = _project(slug="own", is_product=True, client_name="فيزانو", client_permission=False)
+    product = _project(slug="own", offering="product", client_name="فيزانو", client_permission=False)
     product.refresh_from_db()
     assert product.is_anonymized is False
     assert product.public_client_name == "فيزانو"
 
 
 def test_client_project_without_permission_stays_hidden_next_to_products(db):
-    _project(slug="own2", is_product=True, client_name="فيزانو")
+    _project(slug="own2", offering="product", client_name="فيزانو")
     client_work = _project(slug="client", client_name="عميل خاص", client_permission=False)
     assert client_work.public_client_name == ""
+
+
+# --------------------------------------------------------------- مشروع عميل نقدّمه منتجًا
+
+
+def test_client_product_is_listed_as_product_but_keeps_client_privacy(api_client, db):
+    _project(slug="client-only", title_ar="عمل لعميل")
+    _project(slug="ours", title_ar="منتجنا", offering="product")
+    hidden = _project(slug="eust", offering="client_product", client_name="الكلية", client_permission=False)
+    # منتج من مشروع عميل: اسم العميل يبقى خاضعًا للإذن
+    assert hidden.is_anonymized is True and hidden.public_client_name == ""
+
+    products = api_client.get("/api/v1/projects/?is_product=true", **AR).data["results"]
+    assert {item["slug"] for item in products} == {"ours", "eust"}
+    assert {item["offering"] for item in products} == {"product", "client_product"}
+    clients = api_client.get("/api/v1/projects/?is_product=false", **AR).data["results"]
+    assert [item["slug"] for item in clients] == ["client-only"]
+
+
+def test_product_page_lists_are_localized_and_validated(api_client, make_user, db):
+    admin = make_user(email="pm@example.com", role="super_admin", is_superuser=True, is_staff=True)
+    _login(api_client, admin)
+    project = _project(slug="healthful", offering="product")
+    url = f"/api/v1/projects/{project.slug}/?full=true"
+
+    bad = api_client.patch(url, {"product_features": [{"title_ar": "x", "script": "y"}]}, format="json")
+    assert bad.status_code == 400
+
+    saved = api_client.patch(url, {
+        "product_features": [
+            {"title_ar": "الاستقبال", "title_en": "Reception", "body_ar": "ملفات المرضى", "body_en": "Patient files"},
+            {"title_ar": "", "body_ar": "عنصر فارغ يُسقط"},
+        ],
+        "product_faqs": [{"question_ar": "هل يعمل بالعربية؟", "answer_ar": "نعم"}],
+    }, format="json")
+    assert saved.status_code == 200, saved.data
+    assert len(saved.data["product_features"]) == 1
+
+    public = api_client.get(f"/api/v1/projects/{project.slug}/", HTTP_ACCEPT_LANGUAGE="en").data
+    assert public["product_features"] == [{"title": "Reception", "body": "Patient files"}]
+    assert public["product_faqs"][0]["question"] == "هل يعمل بالعربية؟"

@@ -12,6 +12,8 @@ export interface NavItem {
  * الدرج الثانوي والتذييل.
  */
 export const MAIN_NAV: NavItem[] = [
+  // المنتجات الجاهزة أولًا: أقصر طريق لمن يبحث عن نظام لقطاعه
+  { href: '/products', key: 'products' },
   { href: '/projects', key: 'projects' },
   { href: '/process', key: 'process' },
   { href: '/about', key: 'about' },

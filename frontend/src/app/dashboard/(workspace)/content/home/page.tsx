@@ -29,6 +29,7 @@ const SECTION_LABELS: Record<string, string> = {
   stats: 'الإحصائيات',
   services: 'الخدمات',
   solutions: 'الحلول حسب القطاعات',
+  products: 'منتجات جاهزة',
   projects: 'المشاريع المميزة',
   case_studies: 'دراسات الحالة',
   process: 'طريقة العمل',

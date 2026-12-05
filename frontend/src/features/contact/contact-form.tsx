@@ -12,7 +12,24 @@ import { Link } from '@/lib/i18n/navigation';
 import type { Locale } from '@/lib/i18n/routing';
 import { cn } from '@/lib/utils/cn';
 
-export function ContactForm() {
+/**
+ * نموذج التواصل العام، ويُعاد استخدامه لطلب عرض تجريبي من صفحة منتج:
+ * `subject` يثبّت الموضوع ويخفي حقله فيصل الطلب إلى صندوق الرسائل مميَّزًا
+ * باسم المنتج — بلا نوع جديد في اللوحة ولا نموذج ثانٍ يُصان.
+ */
+export function ContactForm({
+  subject,
+  help,
+  messageLabel,
+  messagePlaceholder,
+  submitLabel,
+}: {
+  subject?: string;
+  help?: string;
+  messageLabel?: string;
+  messagePlaceholder?: string;
+  submitLabel?: string;
+} = {}) {
   const t = useTranslations('contact');
   const tTrack = useTranslations('track');
   const locale = useLocale() as Locale;
@@ -21,7 +38,7 @@ export function ContactForm() {
     name: '',
     email: '',
     phone: '',
-    subject: '',
+    subject: subject ?? '',
     message: '',
     website: '', // honeypot
   });
@@ -105,7 +122,7 @@ export function ContactForm() {
 
   return (
     <form onSubmit={onSubmit} noValidate className="rounded-lg border border-border bg-surface p-6">
-      <p className="mb-5 text-sm text-muted">{t('formHelp')}</p>
+      <p className="mb-5 text-sm text-muted">{help ?? t('formHelp')}</p>
 
       {error && !Object.keys(error.errors ?? {}).length ? (
         <div role="alert" className="mb-4 rounded border border-danger/40 bg-danger-soft p-3 text-sm">
@@ -165,25 +182,28 @@ export function ContactForm() {
             />
           )}
         </Field>
-        <Field label={t('subjectField')} optional={t('optional')}>
-          {(control) => (
-            <input
-              {...control}
-              type="text"
-              value={form.subject}
-              onChange={(event) => set('subject', event.target.value)}
-              className={fieldClass()}
-            />
-          )}
-        </Field>
+        {subject === undefined ? (
+          <Field label={t('subjectField')} optional={t('optional')}>
+            {(control) => (
+              <input
+                {...control}
+                type="text"
+                value={form.subject}
+                onChange={(event) => set('subject', event.target.value)}
+                className={fieldClass()}
+              />
+            )}
+          </Field>
+        ) : null}
       </div>
 
       <div className="mt-4">
-        <Field required label={t('messageField')} error={errors.message}>
+        <Field required label={messageLabel ?? t('messageField')} error={errors.message}>
           {(control) => (
             <textarea
               {...control}
               rows={5}
+              placeholder={messagePlaceholder}
               value={form.message}
               onChange={(event) => set('message', event.target.value)}
               className={fieldClass({ multiline: true })}
@@ -202,7 +222,7 @@ export function ContactForm() {
         ) : (
           <Send className="size-4 flip-rtl" aria-hidden="true" />
         )}
-        {t('sendButton')}
+        {submitLabel ?? t('sendButton')}
       </button>
     </form>
   );

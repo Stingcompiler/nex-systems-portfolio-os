@@ -23,7 +23,8 @@
     "whatsapp": "WhatsApp",
     "whatsappAria": "Message us on WhatsApp",
     "clientLogin": "Client login",
-    "theme": "Appearance"
+    "theme": "Appearance",
+    "products": "Products"
   },
   "common": {
     "skipToContent": "Skip to content",
@@ -126,7 +127,8 @@
     "posts": "Latest articles",
     "newsletter": "Newsletter",
     "cta": "Have a project?",
-    "faq": "Frequently asked questions"
+    "faq": "Frequently asked questions",
+    "products": "Ready-made systems for your sector"
   },
   "services": {
     "title": "Services",
@@ -169,7 +171,9 @@
     "links": "Links",
     "anonymous": "Undisclosed client",
     "featured": "Featured",
-    "caseStudiesLink": "Read the case studies"
+    "caseStudiesLink": "Read the case studies",
+    "readyProductBadge": "Ready product",
+    "productPage": "Product page and demo request"
   },
   "caseStudies": {
     "title": "Case studies",
@@ -746,5 +750,46 @@
   "password": {
     "show": "Show password",
     "hide": "Hide password"
+  },
+  "products": {
+    "title": "Products",
+    "description": "Ready-made systems we build and run for specific sectors, set up around how your business works.",
+    "viewProduct": "Product page",
+    "requestDemo": "Request a demo",
+    "ownProduct": "A StingSystem product",
+    "builtForClient": "First built for {client}",
+    "builtForClientAnonymous": "Built for a client, offered as a ready product",
+    "filterLabel": "Filter products by sector",
+    "compareTitle": "Ready product or custom system?",
+    "compareReadyTitle": "Ready product",
+    "compareReady1": "Works from day one with proven modules",
+    "compareReady2": "Start with a demo, then we configure it for your business",
+    "compareReady3": "A fit when your work matches what the product covers",
+    "compareCustomTitle": "Custom system",
+    "compareCustom1": "Built around your own processes",
+    "compareCustom2": "We start with requirements and agree on scope and cost",
+    "compareCustom3": "A fit when no ready product covers what you need",
+    "compareCustomCta": "Start your project",
+    "journeyTitle": "The whole workflow in one system",
+    "tourTitle": "Screen tour",
+    "tourSubtitle": "Pick a screen to see it.",
+    "tourTabs": "System screens",
+    "featuresTitle": "What the system includes",
+    "includedTitle": "What you get",
+    "included1": "A demo on sample data before any commitment",
+    "included2": "Settings configured around how your business works",
+    "included3": "Training for your team and support after handover",
+    "pricingTitle": "Pricing",
+    "pricingBody": "It depends on the size of your business and the modules you need. Contact us and we will send you a quote.",
+    "pricingCta": "Contact us",
+    "faqTitle": "Frequently asked questions",
+    "demoTitle": "Request a demo",
+    "demoBody": "We show you the system on sample data and answer your team's questions. We reply within one working day.",
+    "demoSubject": "Demo request — {product}",
+    "demoMessageLabel": "About your business",
+    "demoMessagePlaceholder": "Business name, number of branches or users, and what you want to see in the demo.",
+    "demoHelp": "We need your message and an email or phone number to reply. You get a reference number to track your request.",
+    "technicalDetails": "Technical project details",
+    "empty": "No products published yet."
   }
 }

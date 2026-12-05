@@ -13,5 +13,6 @@ urlpatterns = [
     path("sources/", views.SourcesView.as_view(), name="sources"),
     path("devices/", views.DevicesView.as_view(), name="devices"),
     path("funnel/", views.FunnelView.as_view(), name="funnel"),
+    path("products/", views.ProductsView.as_view(), name="products"),
     path("requests-by-status/", views.RequestsByStatusView.as_view(), name="requests-by-status"),
 ]

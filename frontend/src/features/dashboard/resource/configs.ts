@@ -52,6 +52,40 @@ const OFFERINGS: SelectOption[] = [
 ];
 const OFFERING_MAP = Object.fromEntries(OFFERINGS.map((entry) => [entry.value, entry.label]));
 
+const PUBLISHED_MAP = { true: 'منشور', false: 'مسودة' };
+const PUBLISHED_TONES = { true: 'success', false: 'default' } as const;
+
+const has = (row: Record<string, unknown>, name: string) => Boolean(String(row[name] ?? '').trim());
+const count = (row: Record<string, unknown>, name: string) =>
+  Array.isArray(row[name]) ? (row[name] as unknown[]).length : 0;
+const joinParts = (...parts: unknown[]) =>
+  parts.filter((part) => typeof part === 'string' && part.trim()).join(' · ') || null;
+
+/**
+ * ما ينقص المشروع ليظهر كاملًا للزائر. للمنتج أكثر: صفحته تعرض رحلة العمل
+ * والوحدات والأسئلة واللقطات، وكل قسم فارغ يختفي منها بصمت.
+ */
+function projectIssues(row: Record<string, unknown>): string[] {
+  const missing: string[] = [];
+  if (!row.cover_image) missing.push('صورة الغلاف');
+  if (!has(row, 'summary_ar') || !has(row, 'summary_en')) missing.push('الوصف المختصر بلغتيه');
+  if (row.offering && row.offering !== 'client') {
+    if (!count(row, 'images')) missing.push('لقطات الشاشة');
+    if (!count(row, 'product_steps')) missing.push('رحلة العمل');
+    if (!count(row, 'product_features')) missing.push('وحدات النظام');
+    if (!count(row, 'product_faqs')) missing.push('أسئلة المنتج');
+  }
+  return missing;
+}
+
+/** تلميحات النشر من الخادم (وصف قصير، حقول ناقصة) مع الغلاف. */
+function blockerIssues(row: Record<string, unknown>): string[] {
+  const blockers = Array.isArray(row.publication_blockers)
+    ? (row.publication_blockers as unknown[]).map(String)
+    : [];
+  return row.cover_image ? blockers : ['صورة الغلاف', ...blockers];
+}
+
 const SEO_TAB = { key: 'seo', label: 'SEO' };
 const PUBLISH_TAB = { key: 'publish', label: 'النشر' };
 
@@ -115,9 +149,20 @@ function serviceConfig(kind: 'service' | 'solution'): ResourceConfig {
     publicPath: publishedPath(isService ? '/services' : '/solutions'),
     createDefaults: { kind },
     columns: [
-      { name: 'title_ar', label: 'العنوان' },
-      { name: 'sector', label: 'القطاع', type: 'choice', map: SECTOR_MAP },
-      { name: 'is_published', label: 'منشور', type: 'boolean' },
+      {
+        name: 'title_ar',
+        label: 'العنوان',
+        thumb: 'cover_thumb',
+        sub: (row) => SECTOR_MAP[String(row.sector)] ?? null,
+      },
+      {
+        name: 'is_published',
+        label: 'الحالة',
+        type: 'status',
+        map: PUBLISHED_MAP,
+        tones: PUBLISHED_TONES,
+      },
+      { name: 'publication_blockers', label: 'الاكتمال', type: 'issues', issues: blockerIssues },
       { name: 'is_featured', label: 'مميز', type: 'boolean' },
       { name: 'display_order', label: 'الترتيب', type: 'number', sortable: true },
     ],
@@ -263,11 +308,21 @@ export const projectsConfig: ResourceConfig = {
       ? `${row.offering && row.offering !== 'client' ? '/products' : '/projects'}/${String(row.slug)}`
       : null,
   columns: [
-    { name: 'title_ar', label: 'المشروع' },
-    { name: 'sector', label: 'القطاع', type: 'choice', map: SECTOR_MAP },
-    { name: 'client_name', label: 'العميل' },
-    { name: 'is_published', label: 'منشور', type: 'boolean' },
+    {
+      name: 'title_ar',
+      label: 'المشروع',
+      thumb: 'cover_thumb',
+      sub: (row) => joinParts(SECTOR_MAP[String(row.sector)], row.client_name),
+    },
     { name: 'offering', label: 'العرض', type: 'choice', map: OFFERING_MAP },
+    {
+      name: 'is_published',
+      label: 'الحالة',
+      type: 'status',
+      map: PUBLISHED_MAP,
+      tones: PUBLISHED_TONES,
+    },
+    { name: 'product_steps', label: 'الاكتمال', type: 'issues', issues: projectIssues },
     { name: 'is_featured', label: 'مميز', type: 'boolean' },
   ],
   filters: [
@@ -848,7 +903,7 @@ export const postsConfig: ResourceConfig = {
       ? `/blog/${String(row.slug)}`
       : null,
   columns: [
-    { name: 'title_ar', label: 'العنوان' },
+    { name: 'title_ar', label: 'العنوان', thumb: 'cover_thumb' },
     {
       name: 'status',
       label: 'الحالة',

@@ -88,6 +88,19 @@ function Cell({
   const value = row[column.name];
 
   switch (column.type) {
+    case 'issues': {
+      const missing = column.issues?.(row) ?? [];
+      if (!missing.length) return <Badge tone="success">مكتمل</Badge>;
+      return (
+        <span title={missing.join('، ')}>
+          <Badge tone="warning">
+            ينقصه <span className="num ms-1">{missing.length}</span>
+          </Badge>
+          <span className="sr-only">: {missing.join('، ')}</span>
+        </span>
+      );
+    }
+
     // [بند 4] نبرات Badge الدلالية بدل bg-success/15 المكتوبة يدويًا
     case 'boolean':
       return <Badge tone={value ? 'success' : 'default'}>{value ? t('yes') : t('no')}</Badge>;
@@ -150,6 +163,35 @@ function Cell({
       );
     }
   }
+}
+
+/**
+ * خلية بصورة مصغّرة وسطر ثانٍ حين يطلبهما العمود: الاسم وحده لا يكفي
+ * لتمييز عشرة مشاريع متشابهة العناوين، والصورة تُعرف من النظرة الأولى.
+ */
+function RichCell(props: Parameters<typeof Cell>[0]) {
+  const { column, row } = props;
+  if (!column.thumb && !column.sub) return <Cell {...props} />;
+  const thumb = column.thumb ? (row[column.thumb] as string | null | undefined) : undefined;
+  const sub = column.sub?.(row);
+  return (
+    <span className="flex min-w-0 items-center gap-3">
+      {column.thumb ? (
+        <MediaThumb
+          media={thumb ? { url: thumb } : null}
+          className="h-10 w-14 shrink-0 border border-border"
+        />
+      ) : null}
+      <span className="min-w-0">
+        <span className="block">
+          <Cell {...props} />
+        </span>
+        {sub ? (
+          <span className="truncate-line block text-xs font-normal text-muted">{sub}</span>
+        ) : null}
+      </span>
+    </span>
+  );
 }
 
 export function ResourcePage({ config }: { config: ResourceConfig }) {
@@ -600,7 +642,11 @@ export function ResourcePage({ config }: { config: ResourceConfig }) {
                     // [بند 7] حشوة رأسية 14px تناسب ارتفاع السطر العربي
                     <td
                       key={column.name}
-                      className={cn('max-w-64 px-4 py-3.5', column.type === 'number' && 'num')}
+                      className={cn(
+                        'px-4 py-3.5',
+                        columnIndex === 0 ? 'max-w-md' : 'max-w-64',
+                        column.type === 'number' && 'num',
+                      )}
                     >
                       {/* العمود الأول يفتح التعديل: زر القلم وحده هدف صغير
                           في طرف الصف، والمتوقع أن يُنقر اسم العنصر نفسه */}
@@ -613,10 +659,10 @@ export function ResourcePage({ config }: { config: ResourceConfig }) {
                           }}
                           className="w-full rounded text-start font-medium hover:text-primary hover:underline"
                         >
-                          <Cell column={column} row={row} locale={locale} t={t} />
+                          <RichCell column={column} row={row} locale={locale} t={t} />
                         </button>
                       ) : (
-                        <Cell column={column} row={row} locale={locale} t={t} />
+                        <RichCell column={column} row={row} locale={locale} t={t} />
                       )}
                     </td>
                   ))}

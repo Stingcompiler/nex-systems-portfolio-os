@@ -36,6 +36,22 @@ class MediaFileRefSerializer(serializers.ModelSerializer):
         return media.thumbnail.url if media.thumbnail else media.display_url
 
 
+class CoverThumbMixin(serializers.Serializer):
+    """صورة مصغّرة للغلاف في قوائم اللوحة.
+
+    مسلسلات الإدارة تعيد الغلاف رقمًا (يُحفظ كما يُقرأ)، فلا تستطيع القائمة
+    عرض صورته. هذا رابط مصغّرته للقراءة فقط بجانب الرقم.
+    """
+
+    cover_thumb = serializers.SerializerMethodField()
+
+    def get_cover_thumb(self, obj) -> str | None:
+        media = getattr(obj, "cover_image", None)
+        if media is None:
+            return None
+        return media.thumbnail.url if media.thumbnail else media.display_url
+
+
 class MediaFileSerializer(MediaFileRefSerializer):
     """التمثيل الكامل داخل لوحة التحكم."""
 

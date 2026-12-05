@@ -34,6 +34,18 @@ interface Funnel {
 
 type TrafficDay = { date: string; views: number; visitors: number };
 
+interface ProductStats {
+  range_days: number;
+  results: {
+    slug: string;
+    title: string;
+    is_published: boolean;
+    views: number;
+    visitors: number;
+    demo_requests: number;
+  }[];
+}
+
 // أرقام لاتينية كبقية اللوحة — كانت «٣٠ يومًا» وحدها بالأرقام الهندية
 const RANGES = [
   { value: '7d', label: '7 أيام' },
@@ -68,6 +80,7 @@ export default function AnalyticsPage() {
     range,
   );
   const funnel = useAnalytics<Funnel>('funnel', range);
+  const products = useAnalytics<ProductStats>('products', range);
   const byStatus = useAnalytics<{ status: string; count: number }[]>('requests-by-status');
 
   const o = overview.data;
@@ -123,6 +136,10 @@ export default function AnalyticsPage() {
           {(data) => <TrafficChart data={data} />}
         </Panel>
 
+        <Panel title="المنتجات: الزيارات وطلبات العرض" query={products} className="lg:col-span-2">
+          {(data) => <ProductsTable data={data} />}
+        </Panel>
+
         <Panel title="مسار الطلبات في المدة" query={funnel}>
           {(data) => <FunnelChart data={data} />}
         </Panel>
@@ -174,6 +191,64 @@ export default function AnalyticsPage() {
           )}
         </Panel>
       </div>
+    </div>
+  );
+}
+
+/**
+ * أيّ منتج يجذب الزوار وأيّها يتحوّل إلى طلب عرض. النسبة تُحسب على الزوار
+ * الفريدين، وتُترك فارغة حين لا زوار: «0%» من لا أحد توحي بفشل لم يحدث.
+ */
+function ProductsTable({ data }: { data: ProductStats }) {
+  if (!data.results.length) {
+    return <p className="text-sm text-muted">لا منتجات بعد.</p>;
+  }
+  return (
+    <div className="-mx-5 overflow-x-auto">
+      <table className="w-full min-w-[32rem] text-sm">
+        <thead>
+          <tr className="border-b border-border text-xs text-muted">
+            <th className="px-5 py-2 text-start font-medium">المنتج</th>
+            <th className="px-3 py-2 text-start font-medium">زوار الصفحة</th>
+            <th className="px-3 py-2 text-start font-medium">المشاهدات</th>
+            <th className="px-3 py-2 text-start font-medium">طلبات العرض</th>
+            <th className="px-5 py-2 text-start font-medium">التحويل</th>
+          </tr>
+        </thead>
+        <tbody>
+          {data.results.map((row) => (
+            <tr key={row.slug} className="border-b border-border last:border-0">
+              <td className="px-5 py-2.5">
+                <a
+                  href={`/ar/products/${row.slug}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 font-medium hover:text-primary hover:underline"
+                >
+                  {row.title}
+                  <ExternalLink className="size-3.5 text-muted" aria-hidden="true" />
+                </a>
+                {!row.is_published ? (
+                  <span className="ms-2 text-xs text-muted">(غير منشور)</span>
+                ) : null}
+              </td>
+              <td className="num px-3 py-2.5">{numberFmt.format(row.visitors)}</td>
+              <td className="num px-3 py-2.5 text-muted">{numberFmt.format(row.views)}</td>
+              <td
+                className={cn(
+                  'num px-3 py-2.5',
+                  row.demo_requests ? 'font-semibold text-primary' : 'text-muted',
+                )}
+              >
+                {row.demo_requests}
+              </td>
+              <td className="num px-5 py-2.5 text-muted">
+                {row.visitors ? `${Math.round((row.demo_requests * 100) / row.visitors)}%` : '—'}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

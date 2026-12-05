@@ -232,3 +232,37 @@ def test_daily_aggregation_task(api_client, seeded):
     written = aggregate_daily_stats()
     assert written > 0
     assert DailyStat.objects.filter(metric="page_views").first().value == 3
+
+
+def test_products_counts_page_views_and_demo_requests(api_client, seeded, make_user):
+    from apps.crm.models import ContactMessage
+    from apps.portfolio.models import Project
+
+    Project.objects.create(title_ar="رَفّ", title_en="Raff", slug="raff", offering="product")
+    Project.objects.create(title_ar="مشروع عميل", slug="client-site", offering="client")
+    PageView.objects.create(path="/ar/products/raff", session_hash="a")
+    PageView.objects.create(path="/en/products/raff/", session_hash="a")
+    PageView.objects.create(path="/ar/products/raff", session_hash="b")
+    # صفحة المشروع ليست صفحة المنتج، ومنتج باسم يبدأ بالاسم نفسه لا يُخلط به
+    PageView.objects.create(path="/ar/projects/raff", session_hash="c")
+    PageView.objects.create(path="/ar/products/raff-2", session_hash="d")
+    ContactMessage.objects.create(name="س", subject="طلب عرض تجريبي — رَفّ", message="..")
+    ContactMessage.objects.create(name="ص", subject="Demo request — Raff", message="..")
+    ContactMessage.objects.create(name="ع", subject="سؤال عام", message="..")
+
+    admin = make_user(email="a@example.com", role="super_admin", is_superuser=True)
+    _login(api_client, admin)
+    response = api_client.get("/api/v1/analytics/products/")
+    assert response.status_code == 200
+    rows = {row["slug"]: row for row in response.data["results"]}
+    assert set(rows) == {"raff"}
+    assert (rows["raff"]["views"], rows["raff"]["visitors"], rows["raff"]["demo_requests"]) == (
+        3,
+        2,
+        2,
+    )
+
+
+def test_products_requires_analytics_permission(api_client, seeded, make_user):
+    _login(api_client, make_user(email="e@example.com", role="editor"))
+    assert api_client.get("/api/v1/analytics/products/").status_code == 403

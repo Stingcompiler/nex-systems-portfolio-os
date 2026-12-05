@@ -3,7 +3,7 @@ from rest_framework import serializers
 from apps.core.fields import ChoiceLabelField, TranslatedField, TranslatedJSONField
 from apps.portfolio.enums import PROJECT_TYPE_LABELS_EN, SECTOR_LABELS_EN
 from apps.media_library.models import MediaFile
-from apps.media_library.serializers import MediaFileRefSerializer
+from apps.media_library.serializers import CoverThumbMixin, MediaFileRefSerializer
 from apps.portfolio.models import (
     CaseStudy,
     Certification,
@@ -106,7 +106,7 @@ class ServiceDetailSerializer(ServiceListSerializer):
         return build_seo_payload(service, self.context, fallback_description="short_description")
 
 
-class ServiceAdminSerializer(serializers.ModelSerializer):
+class ServiceAdminSerializer(CoverThumbMixin, serializers.ModelSerializer):
     publication_blockers = serializers.SerializerMethodField()
 
     class Meta:
@@ -243,7 +243,7 @@ def _validate_product_list(value, keys: tuple[str, str]):
     return cleaned
 
 
-class ProjectAdminSerializer(serializers.ModelSerializer):
+class ProjectAdminSerializer(CoverThumbMixin, serializers.ModelSerializer):
     images = ProjectImageAdminSerializer(many=True, required=False)
     is_product = serializers.BooleanField(read_only=True)
 

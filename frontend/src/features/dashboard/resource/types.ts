@@ -73,13 +73,29 @@ export type BadgeTone = 'default' | 'primary' | 'accent' | 'success' | 'warning'
 export interface ColumnConfig {
   name: string;
   label: string;
-  type?: 'text' | 'badge' | 'boolean' | 'date' | 'image' | 'number' | 'choice' | 'status';
+  type?:
+    | 'text'
+    | 'badge'
+    | 'boolean'
+    | 'date'
+    | 'image'
+    | 'number'
+    | 'choice'
+    | 'status'
+    /** ما ينقص العنصر: شارة «مكتمل» أو «ينقصه N» مع القائمة عند المرور */
+    | 'issues';
   /** خريطة القيم إلى تسميات للأعمدة من نوع choice/status */
   map?: Record<string, string>;
   /** لأعمدة status: خريطة القيمة إلى نبرة لونية للشارة */
   tones?: Record<string, BadgeTone>;
   /** العمود قابل للفرز — فقط حين يقبله الخادم في ordering_fields */
   sortable?: boolean;
+  /** حقل في الصف يحمل رابط صورة مصغّرة تُعرض قبل النص (عادةً cover_thumb) */
+  thumb?: string;
+  /** سطر ثانٍ خافت تحت النص: القطاع، العميل… يغني عن أعمدة كاملة */
+  sub?: (row: Record<string, unknown>) => string | null;
+  /** لأعمدة issues: ما ينقص الصف بلغة يفهمها المحرر */
+  issues?: (row: Record<string, unknown>) => string[];
 }
 
 export interface FilterConfig {

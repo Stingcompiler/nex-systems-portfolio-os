@@ -12,5 +12,6 @@ urlpatterns = [
     path("top-content/", views.TopContentView.as_view(), name="top-content"),
     path("sources/", views.SourcesView.as_view(), name="sources"),
     path("devices/", views.DevicesView.as_view(), name="devices"),
+    path("funnel/", views.FunnelView.as_view(), name="funnel"),
     path("requests-by-status/", views.RequestsByStatusView.as_view(), name="requests-by-status"),
 ]

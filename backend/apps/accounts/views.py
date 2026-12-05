@@ -353,6 +353,8 @@ class VerifyEmailView(APIView):
             log_action(
                 AuditLog.Action.EMAIL_VERIFIED, user=user, instance=user, request=request
             )
+            # مرة واحدة: عند أول تأكيد فقط، لا عند فتح الرابط ثانية
+            emails.queue_welcome_email(user)
 
         return Response({"detail": "تم تأكيد البريد الإلكتروني بنجاح"})
 

@@ -290,6 +290,47 @@ def test_email_verification_rejects_reused_token(api_client):
     assert replay.data["code"] == "invalid_token"
 
 
+def test_verification_sends_one_welcome_email_in_user_language(api_client):
+    from apps.core.models import SiteSettings
+
+    site = SiteSettings.load()
+    site.email = "hello@example.com"
+    site.save()
+    api_client.post(REGISTER_URL, VALID_REGISTRATION, format="json")
+    token = EmailVerificationToken.objects.get()
+    mail.outbox.clear()
+
+    api_client.post(VERIFY_URL, {"token": token.token}, format="json")
+
+    assert len(mail.outbox) == 1
+    welcome = mail.outbox[0]
+    assert welcome.to == ["new@example.com"]
+    assert welcome.subject == "أهلًا بك في ستينج سيستم"
+    html = welcome.alternatives[0][0]
+    assert 'dir="rtl"' in html
+    assert f"{settings.FRONTEND_URL.rstrip('/')}/ar/member" in html
+    assert "mailto:hello@example.com" in html
+    assert "مصعب" in html
+    assert "{{" not in html and "{%" not in html
+
+
+def test_welcome_email_english_escapes_name_and_falls_back_to_contact_page(make_user):
+    from apps.accounts.tasks import send_welcome_email
+
+    user = make_user(email="en@example.com", full_name="<b>Sam</b>")
+    user.preferred_language = "en"
+    user.save(update_fields=["preferred_language"])
+    mail.outbox.clear()
+
+    assert send_welcome_email(user.pk) is True
+    html = mail.outbox[0].alternatives[0][0]
+    assert mail.outbox[0].subject == "Welcome to StingSystem"
+    assert "<b>Sam" not in html and "&lt;b&gt;Sam" in html
+    # بلا بريد دعم في الإعدادات: الروابط تقود إلى صفحة التواصل لا إلى mailto فارغ
+    assert "mailto:" not in html
+    assert "/en/contact" in html
+
+
 # --------------------------------------------------------------- كلمة المرور
 
 

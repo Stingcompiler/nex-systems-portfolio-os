@@ -1,0 +1,194 @@
+{% comment %}رسالة الترحيب بعد تأكيد البريد — من welcome-email/ (قالب جاهز، أنماط مضمّنة). لا يرث base_en: تصميمه مستقل.{% endcomment %}<!DOCTYPE html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="format-detection" content="telephone=no, date=no, address=no, email=no, url=no">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>Welcome to {{ site_name }}</title>
+<!--[if mso]>
+<noscript>
+<xml>
+<o:OfficeDocumentSettings>
+<o:AllowPNG/>
+<o:PixelsPerInch>96</o:PixelsPerInch>
+</o:OfficeDocumentSettings>
+</xml>
+</noscript>
+<style>
+  table, td, a, span, p { font-family: Arial, Helvetica, sans-serif !important; }
+  .serif { font-family: Georgia, 'Times New Roman', serif !important; }
+</style>
+<![endif]-->
+<style>
+  /* Resets — clients that support <style> */
+  html, body { margin: 0 !important; padding: 0 !important; width: 100% !important; }
+  body { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
+  table, td { border-collapse: collapse; mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
+  a { text-decoration: none; }
+  a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !important; font: inherit !important; }
+  u + #body a { color: inherit; text-decoration: none; font: inherit; }
+  .btn a:hover { background-color: #1D2E21 !important; }
+  .text-link:hover { text-decoration: underline !important; }
+
+  /* Mobile — below 620px */
+  @media only screen and (max-width: 619px) {
+    .outer { padding: 12px !important; }
+    .container { width: 100% !important; max-width: 100% !important; }
+    .px { padding-left: 26px !important; padding-right: 26px !important; }
+    .hero { padding-top: 46px !important; padding-bottom: 42px !important; }
+    .headline { font-size: 48px !important; line-height: 49px !important; }
+    .header-cell { display: block !important; width: 100% !important; text-align: left !important; }
+    .header-label { padding-top: 8px !important; }
+  }
+</style>
+</head>
+<body id="body" style="margin:0; padding:0; width:100%; background-color:#EAE9E5; -webkit-font-smoothing:antialiased;">
+
+  <!-- Preheader: shown in the inbox list, hidden in the body -->
+  <div style="display:none; font-size:1px; line-height:1px; max-height:0; max-width:0; opacity:0; overflow:hidden; mso-hide:all;">
+    {{ preview_text }}&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;
+  </div>
+
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#EAE9E5;">
+    <tr>
+      <td class="outer" align="center" style="padding:48px 20px;">
+
+        <!--[if mso]>
+        <table role="presentation" width="600" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td>
+        <![endif]-->
+
+        <!-- Main email -->
+        <table role="presentation" class="container" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%; max-width:600px; background-color:#FAF9F6;">
+
+          <!-- Header -->
+          <tr>
+            <td class="px" style="padding:32px 44px; border-bottom:1px solid #D9DAD3;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td class="header-cell" align="left" valign="middle" style="font-family:Arial, Helvetica, sans-serif; font-size:25px; line-height:30px; font-weight:700; letter-spacing:-1px; color:#20231F;">
+                    <a href="{{ website_url }}" target="_blank" style="color:#20231F; text-decoration:none;">{{ site_name }}</a>
+                  </td>
+                  <td class="header-cell header-label" align="right" valign="middle" style="font-family:Arial, Helvetica, sans-serif; font-size:11px; line-height:16px; letter-spacing:1.5px; text-transform:uppercase; color:#6B7066; white-space:nowrap;">
+                    YOUR NEXT CHAPTER
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Hero -->
+          <tr>
+            <td class="px hero" style="padding:56px 44px 48px 44px;">
+              <p style="margin:0 0 24px 0; font-family:Arial, Helvetica, sans-serif; font-size:11px; line-height:16px; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:#263C2B;">
+                ACCOUNT / WELCOME
+              </p>
+              <h1 class="headline" style="margin:0 0 36px 0; font-family:Arial, Helvetica, sans-serif; font-size:62px; line-height:62px; font-weight:400; letter-spacing:-3.5px; color:#20231F; mso-line-height-rule:exactly;">
+                Good to have<br>you here.
+              </h1>
+              <p style="margin:0 0 12px 0; font-family:Arial, Helvetica, sans-serif; font-size:16px; line-height:26px; color:#20231F;">
+                Hi {{ user_name|default:"there" }},
+              </p>
+              <p style="margin:0 0 32px 0; font-family:Arial, Helvetica, sans-serif; font-size:16px; line-height:26px; color:#64685F;">
+                Your account is ready. Set up your profile, take a look around, and make this space your own.
+              </p>
+
+              <!-- Primary button: table-based; the link fills the cell where padding on <a> is supported -->
+              <table role="presentation" class="btn" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td bgcolor="#263C2B" style="background-color:#263C2B; mso-padding-alt:18px 24px;">
+                    <a href="{{ dashboard_url }}" target="_blank" style="display:inline-block; padding:18px 24px; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:18px; font-weight:700; color:#FFFFFF; text-decoration:none; background-color:#263C2B; mso-padding-alt:0;">Open your dashboard</a>
+                  </td>
+                </tr>
+              </table>
+
+              <p style="margin:16px 0 0 0; font-family:Arial, Helvetica, sans-serif; font-size:12px; line-height:18px; color:#6B7066;">
+                A good place to begin.
+              </p>
+            </td>
+          </tr>
+
+          <!-- Getting started -->
+          <tr>
+            <td class="px" style="padding:0 44px 48px 44px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td style="border-top:1px solid #D9DAD3; padding:32px 0 8px 0; font-family:Arial, Helvetica, sans-serif; font-size:11px; line-height:16px; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:#263C2B;">
+                    MAKE YOURSELF AT HOME
+                  </td>
+                </tr>
+              </table>
+
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <!-- Row 01 -->
+                <tr>
+                  <td width="44" valign="top" style="width:44px; padding:20px 0; border-bottom:1px solid #D9DAD3; font-family:Arial, Helvetica, sans-serif; font-size:12px; line-height:24px; color:#747B6B;">01</td>
+                  <td valign="top" style="padding:20px 0; border-bottom:1px solid #D9DAD3;">
+                    <p style="margin:0 0 4px 0; font-family:Arial, Helvetica, sans-serif; font-size:17px; line-height:24px; font-weight:400; color:#20231F;">Start with the essentials</p>
+                    <p style="margin:0; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:22px; color:#64685F;">Add your details and choose your preferences.</p>
+                  </td>
+                </tr>
+                <!-- Row 02 -->
+                <tr>
+                  <td width="44" valign="top" style="width:44px; padding:20px 0; border-bottom:1px solid #D9DAD3; font-family:Arial, Helvetica, sans-serif; font-size:12px; line-height:24px; color:#747B6B;">02</td>
+                  <td valign="top" style="padding:20px 0; border-bottom:1px solid #D9DAD3;">
+                    <p style="margin:0 0 4px 0; font-family:Arial, Helvetica, sans-serif; font-size:17px; line-height:24px; font-weight:400; color:#20231F;">Find your way around</p>
+                    <p style="margin:0; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:22px; color:#64685F;">Everything starts from your dashboard.</p>
+                  </td>
+                </tr>
+                <!-- Row 03 -->
+                <tr>
+                  <td width="44" valign="top" style="width:44px; padding:20px 0 0 0; font-family:Arial, Helvetica, sans-serif; font-size:12px; line-height:24px; color:#747B6B;">03</td>
+                  <td valign="top" style="padding:20px 0 0 0;">
+                    <p style="margin:0 0 4px 0; font-family:Arial, Helvetica, sans-serif; font-size:17px; line-height:24px; font-weight:400; color:#20231F;">We&rsquo;re here if you need us</p>
+                    <p style="margin:0; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:22px; color:#64685F;">Questions? {% if support_email %}<a class="text-link" href="mailto:{{ support_email|urlencode:'@' }}" style="color:#263C2B; text-decoration:underline;">Talk to our team</a>{% else %}<a class="text-link" href="{{ contact_url }}" target="_blank" style="color:#263C2B; text-decoration:underline;">Talk to our team</a>{% endif %}.</p>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Sign-off strip -->
+          <tr>
+            <td class="px" bgcolor="#E3E7DB" style="background-color:#E3E7DB; padding:25px 44px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td valign="middle" align="left" style="font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:22px; color:#20231F;">
+                    Consider this your first hello.<br>
+                    <strong style="font-weight:700;">The {{ site_name }} team</strong>
+                  </td>
+                  <td class="serif" valign="middle" align="right" width="60" style="width:60px; font-family:Georgia, 'Times New Roman', serif; font-size:44px; line-height:44px; color:#68775B;">
+                    {{ brand_initial }}
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+        </table>
+        <!-- /Main email -->
+
+        <!-- Footer — on the outer background -->
+        <table role="presentation" class="container" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%; max-width:600px;">
+          <tr>
+            <td class="px" style="padding:24px 44px 0 44px; font-family:Arial, Helvetica, sans-serif; font-size:11px; line-height:19px; color:#6B7066;">
+              You received this email because you signed up for {{ site_name }}.<br>
+              <a class="text-link" href="{{ website_url }}" target="_blank" style="color:#6B7066; text-decoration:underline;">Visit website</a>
+              &nbsp;&middot;&nbsp;
+              <a class="text-link" href="{% if support_email %}mailto:{{ support_email|urlencode:'@' }}{% else %}{{ contact_url }}{% endif %}" style="color:#6B7066; text-decoration:underline;">Get in touch</a>
+            </td>
+          </tr>
+        </table>
+
+        <!--[if mso]>
+        </td></tr></table>
+        <![endif]-->
+
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

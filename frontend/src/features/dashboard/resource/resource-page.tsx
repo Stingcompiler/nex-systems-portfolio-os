@@ -3,7 +3,6 @@
 import {
   ArrowDown,
   ArrowUp,
-  ChevronLeft,
   Eye,
   EyeOff,
   LoaderCircle,
@@ -19,7 +18,9 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { MediaThumb } from '@/features/dashboard/media/media-picker';
+import { Pagination } from '@/features/dashboard/pagination';
 import { ResourceForm } from '@/features/dashboard/resource/resource-form';
+import { useDebounced } from '@/features/dashboard/use-debounced';
 import type { ColumnConfig, ResourceConfig } from '@/features/dashboard/resource/types';
 import {
   identifierOf,
@@ -32,15 +33,6 @@ import { Badge } from '@/components/ui/misc';
 import { EmptyState, ErrorState } from '@/components/ui/states';
 import { toApiError } from '@/lib/api/client';
 import { cn } from '@/lib/utils/cn';
-
-function useDebounced<T>(value: T, delay = 350): T {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), delay);
-    return () => clearTimeout(timer);
-  }, [value, delay]);
-  return debounced;
-}
 
 function Cell({
   column,
@@ -58,9 +50,7 @@ function Cell({
   switch (column.type) {
     // [بند 4] نبرات Badge الدلالية بدل bg-success/15 المكتوبة يدويًا
     case 'boolean':
-      return (
-        <Badge tone={value ? 'success' : 'default'}>{value ? t('yes') : t('no')}</Badge>
-      );
+      return <Badge tone={value ? 'success' : 'default'}>{value ? t('yes') : t('no')}</Badge>;
 
     case 'badge':
       return value ? (
@@ -78,11 +68,7 @@ function Cell({
         return <span className="text-muted">—</span>;
       }
       const key = String(value);
-      return (
-        <Badge tone={column.tones?.[key] ?? 'default'}>
-          {column.map?.[key] ?? key}
-        </Badge>
-      );
+      return <Badge tone={column.tones?.[key] ?? 'default'}>{column.map?.[key] ?? key}</Badge>;
     }
 
     // [بند 6 من دليل RTL] الأرقام والتواريخ معزولة اتجاهيًا
@@ -235,7 +221,10 @@ export function ResourcePage({ config }: { config: ResourceConfig }) {
 
   useEffect(() => {
     try {
-      sessionStorage.setItem(stateKey, JSON.stringify({ page, search: searchInput, filters, ordering }));
+      sessionStorage.setItem(
+        stateKey,
+        JSON.stringify({ page, search: searchInput, filters, ordering }),
+      );
     } catch {}
   }, [stateKey, page, searchInput, filters, ordering]);
 
@@ -275,7 +264,9 @@ export function ResourcePage({ config }: { config: ResourceConfig }) {
       <header className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-h2 font-semibold">{config.title}</h1>
-          {config.description ? <p className="mt-1 text-sm text-muted">{config.description}</p> : null}
+          {config.description ? (
+            <p className="mt-1 text-sm text-muted">{config.description}</p>
+          ) : null}
         </div>
 
         {/* [بند 11] زر النظام نفسه بدل bg-primary px-4 rounded اليدوي */}
@@ -371,7 +362,10 @@ export function ResourcePage({ config }: { config: ResourceConfig }) {
                   size="sm"
                   loading={bulkBusy}
                   onClick={() =>
-                    runBulk((row) => publish.mutateAsync({ id: identifierOf(config, row), next: true }), 'نُشر')
+                    runBulk(
+                      (row) => publish.mutateAsync({ id: identifierOf(config, row), next: true }),
+                      'نُشر',
+                    )
                   }
                 >
                   <Eye className="size-4" aria-hidden="true" />
@@ -382,7 +376,10 @@ export function ResourcePage({ config }: { config: ResourceConfig }) {
                   size="sm"
                   loading={bulkBusy}
                   onClick={() =>
-                    runBulk((row) => publish.mutateAsync({ id: identifierOf(config, row), next: false }), 'أُلغي نشر')
+                    runBulk(
+                      (row) => publish.mutateAsync({ id: identifierOf(config, row), next: false }),
+                      'أُلغي نشر',
+                    )
                   }
                 >
                   <EyeOff className="size-4" aria-hidden="true" />
@@ -422,7 +419,10 @@ export function ResourcePage({ config }: { config: ResourceConfig }) {
                 <th
                   key={column.name}
                   scope="col"
-                  className={cn('px-4 py-3 text-start font-medium', column.type === 'number' && 'num')}
+                  className={cn(
+                    'px-4 py-3 text-start font-medium',
+                    column.type === 'number' && 'num',
+                  )}
                   aria-sort={
                     ordering === column.name
                       ? 'ascending'
@@ -602,40 +602,12 @@ export function ResourcePage({ config }: { config: ResourceConfig }) {
         </table>
       </div>
 
-      {totalPages > 1 ? (
-        <nav
-          aria-label={t('pagination.label')}
-          className="mt-4 flex items-center justify-between gap-3 text-sm"
-        >
-          <p className="text-muted">
-            {t.rich('pagination.summary', {
-              page: data?.current_page ?? page,
-              total: totalPages,
-              count: data?.count ?? 0,
-              ltr: (chunks) => <span className="num inline">{chunks}</span>,
-            })}
-          </p>
-          <div className="flex gap-1">
-            {/* [بند 9] أيقونة واحدة ثابتة تنعكس بالـCSS — لا تفريع على اللغة */}
-            <IconButton
-              label={t('pagination.prev')}
-              disabled={page <= 1}
-              onClick={() => setPage((current) => Math.max(1, current - 1))}
-              className="border border-border"
-            >
-              <ChevronLeft className="size-4 flip-rtl" aria-hidden="true" />
-            </IconButton>
-            <IconButton
-              label={t('pagination.next')}
-              disabled={page >= totalPages}
-              onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-              className="border border-border"
-            >
-              <ChevronLeft className="size-4 rotate-180 flip-rtl" aria-hidden="true" />
-            </IconButton>
-          </div>
-        </nav>
-      ) : null}
+      <Pagination
+        page={data?.current_page ?? page}
+        totalPages={totalPages}
+        count={data?.count ?? 0}
+        onPageChange={setPage}
+      />
 
       <ResourceForm
         config={config}
@@ -669,7 +641,9 @@ export function ResourcePage({ config }: { config: ResourceConfig }) {
               <Button
                 variant="danger"
                 loading={bulkBusy}
-                onClick={() => runBulk((row) => remove.mutateAsync(identifierOf(config, row)), 'حُذف')}
+                onClick={() =>
+                  runBulk((row) => remove.mutateAsync(identifierOf(config, row)), 'حُذف')
+                }
               >
                 <Trash2 className="size-4" aria-hidden="true" />
                 حذف <span className="num">{selectedRows.length}</span>

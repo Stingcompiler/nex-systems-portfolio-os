@@ -1,13 +1,16 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Search, X } from 'lucide-react';
+import { Search } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 
-import { ListSkeleton } from '@/features/dashboard/list-skeleton';
 import { useToast } from '@/contexts/ToastContext';
-import { crmDateTime, REQUEST_STATUSES } from '@/features/dashboard/crm/shared';
+import { crmDateTime, REQUEST_STATUSES, requirementLabel } from '@/features/dashboard/crm/shared';
+import { Drawer } from '@/features/dashboard/drawer';
+import { ListSkeleton } from '@/features/dashboard/list-skeleton';
+import { Pagination } from '@/features/dashboard/pagination';
+import { useDebounced } from '@/features/dashboard/use-debounced';
 import { api, toApiError } from '@/lib/api/client';
 import type { Paginated } from '@/lib/api/types';
 
@@ -30,25 +33,31 @@ interface ProjectRequest {
   created_at: string;
 }
 
+const PAGE_SIZE = 25;
+
 export default function RequestsPage() {
   const queryClient = useQueryClient();
   const toast = useToast();
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounced(search.trim());
+  const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState('');
   const [selected, setSelected] = useState<ProjectRequest | null>(null);
 
   const { data, isLoading } = useQuery({
-    queryKey: ['project-requests', search, statusFilter],
+    queryKey: ['project-requests', debouncedSearch, statusFilter, page],
     queryFn: async () => {
       const { data: list } = await api.get<Paginated<ProjectRequest>>('/project-requests/', {
         params: {
-          page_size: 50,
-          ...(search ? { search } : {}),
+          page,
+          page_size: PAGE_SIZE,
+          ...(debouncedSearch ? { search: debouncedSearch } : {}),
           ...(statusFilter ? { status: statusFilter } : {}),
         },
       });
       return list;
     },
+    placeholderData: (previous) => previous,
   });
 
   const updateStatus = useMutation({
@@ -79,7 +88,10 @@ export default function RequestsPage() {
           <input
             type="search"
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPage(1);
+            }}
             placeholder="بحث بالرمز أو الاسم أو البريد"
             aria-label="بحث في الطلبات"
             className="min-h-11 w-full rounded border border-border-strong bg-background ps-9 pe-3 text-sm"
@@ -87,7 +99,10 @@ export default function RequestsPage() {
         </div>
         <select
           value={statusFilter}
-          onChange={(event) => setStatusFilter(event.target.value)}
+          onChange={(event) => {
+            setStatusFilter(event.target.value);
+            setPage(1);
+          }}
           aria-label="تصفية بالحالة"
           className="min-h-11 rounded border border-border-strong bg-background px-3 text-sm"
         >
@@ -103,147 +118,156 @@ export default function RequestsPage() {
       {isLoading ? (
         <ListSkeleton />
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border bg-surface">
-          <table className="w-full min-w-[44rem] text-sm">
-            <thead>
-              <tr className="border-b border-border text-xs text-muted">
-                <th scope="col" className="px-4 py-3 text-start font-medium">الرمز</th>
-                <th scope="col" className="px-4 py-3 text-start font-medium">النوع</th>
-                <th scope="col" className="px-4 py-3 text-start font-medium">مقدّم الطلب</th>
-                <th scope="col" className="px-4 py-3 text-start font-medium">الميزانية</th>
-                <th scope="col" className="px-4 py-3 text-start font-medium">الحالة</th>
-                <th scope="col" className="px-4 py-3 text-start font-medium">التاريخ</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data?.results.map((request) => (
-                <tr
-                  key={request.id}
-                  onClick={() => setSelected(request)}
-                  className="cursor-pointer border-b border-border last:border-0 hover:bg-surface-hover/50"
-                >
-                  <td className="num px-4 py-3 font-medium">
-                    {request.reference_code}
-                  </td>
-                  <td className="px-4 py-3">{request.project_type_display}</td>
-                  <td className="px-4 py-3">
-                    <p>{request.name}</p>
-                    <p className="text-xs text-muted" dir="ltr">{request.email}</p>
-                  </td>
-                  <td className="px-4 py-3 text-muted">{request.budget_display || '—'}</td>
-                  <td className="px-4 py-3">{request.status_display}</td>
-                  <td className="px-4 py-3 text-muted">{crmDateTime(request.created_at)}</td>
+        <>
+          <div className="overflow-x-auto rounded-lg border border-border bg-surface">
+            <table className="w-full min-w-[44rem] text-sm">
+              <thead>
+                <tr className="border-b border-border text-xs text-muted">
+                  <th scope="col" className="px-4 py-3 text-start font-medium">
+                    الرمز
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-start font-medium">
+                    النوع
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-start font-medium">
+                    مقدّم الطلب
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-start font-medium">
+                    الميزانية
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-start font-medium">
+                    الحالة
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-start font-medium">
+                    التاريخ
+                  </th>
                 </tr>
-              ))}
-              {data && !data.results.length ? (
-                <tr>
-                  <td colSpan={6} className="px-4 py-12 text-center text-muted">
-                    لا طلبات بعد. ستصل هنا عند إرسالها من صفحة «اطلب مشروعك».
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {data?.results.map((request) => (
+                  <tr
+                    key={request.id}
+                    onClick={() => setSelected(request)}
+                    className="cursor-pointer border-b border-border last:border-0 hover:bg-surface-hover/50"
+                  >
+                    <td className="num px-4 py-3 font-medium">
+                      {/* زر في الخلية الأولى: فتح الدرج متاح بلوحة المفاتيح */}
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setSelected(request);
+                        }}
+                        className="hover:text-primary hover:underline"
+                      >
+                        {request.reference_code}
+                      </button>
+                    </td>
+                    <td className="px-4 py-3">{request.project_type_display}</td>
+                    <td className="px-4 py-3">
+                      <p>{request.name}</p>
+                      <p className="text-xs text-muted" dir="ltr">
+                        {request.email}
+                      </p>
+                    </td>
+                    <td className="px-4 py-3 text-muted">{request.budget_display || '—'}</td>
+                    <td className="px-4 py-3">{request.status_display}</td>
+                    <td className="num px-4 py-3 text-muted">{crmDateTime(request.created_at)}</td>
+                  </tr>
+                ))}
+                {data && !data.results.length ? (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-12 text-center text-muted">
+                      لا طلبات بعد. ستصل هنا عند إرسالها من صفحة «اطلب مشروعك».
+                    </td>
+                  </tr>
+                ) : null}
+              </tbody>
+            </table>
+          </div>
+          <Pagination
+            page={data?.current_page ?? page}
+            totalPages={data?.total_pages ?? 1}
+            count={data?.count ?? 0}
+            onPageChange={setPage}
+          />
+        </>
       )}
 
       {selected ? (
-        <div
-          className="fixed inset-0 z-50 flex justify-end bg-background/80 backdrop-blur-sm"
-          role="dialog"
-          aria-modal="true"
-          aria-label="تفاصيل الطلب"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) setSelected(null);
-          }}
+        <Drawer
+          title={<span className="num">{selected.reference_code}</span>}
+          label="تفاصيل الطلب"
+          onClose={() => setSelected(null)}
         >
-          <div className="flex h-dvh w-full max-w-lg flex-col border-s border-border bg-surface">
-            <div className="flex items-center gap-3 border-b border-border p-4">
-              <h2 className="num flex-1 text-h3 font-semibold">
-                {selected.reference_code}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setSelected(null)}
-                aria-label="إغلاق"
-                className="inline-flex size-9 items-center justify-center rounded text-muted hover:bg-surface-hover"
-              >
-                <X className="size-4" aria-hidden="true" />
-              </button>
-            </div>
+          <div className="space-y-4 text-sm">
+            <select
+              value={selected.status}
+              onChange={(event) => {
+                updateStatus.mutate({ id: selected.id, status: event.target.value });
+                setSelected({ ...selected, status: event.target.value });
+              }}
+              aria-label="حالة الطلب"
+              className="min-h-11 w-full rounded border border-border-strong bg-background px-3"
+            >
+              {REQUEST_STATUSES.map((status) => (
+                <option key={status.value} value={status.value}>
+                  {status.label}
+                </option>
+              ))}
+            </select>
 
-            <div className="flex-1 space-y-4 overflow-y-auto p-4 text-sm">
-              <select
-                value={selected.status}
-                onChange={(event) => {
-                  updateStatus.mutate({ id: selected.id, status: event.target.value });
-                  setSelected({ ...selected, status: event.target.value });
-                }}
-                aria-label="حالة الطلب"
-                className="min-h-11 w-full rounded border border-border-strong bg-background px-3"
-              >
-                {REQUEST_STATUSES.map((status) => (
-                  <option key={status.value} value={status.value}>
-                    {status.label}
-                  </option>
-                ))}
-              </select>
+            <dl className="grid grid-cols-2 gap-3">
+              <Row label="النوع" value={selected.project_type_display} />
+              <Row label="الميزانية" value={selected.budget_display} />
+              <Row label="المدة" value={selected.timeline_display} />
+              <Row label="مقدّم الطلب" value={selected.name} />
+              <Row label="البريد" value={selected.email} dir="ltr" />
+              <Row label="الهاتف" value={selected.phone} dir="ltr" />
+              <Row label="الشركة" value={selected.company} />
+            </dl>
 
-              <dl className="grid grid-cols-2 gap-3">
-                <Row label="النوع" value={selected.project_type_display} />
-                <Row label="الميزانية" value={selected.budget_display} />
-                <Row label="المدة" value={selected.timeline_display} />
-                <Row label="مقدّم الطلب" value={selected.name} />
-                <Row label="البريد" value={selected.email} dir="ltr" />
-                <Row label="الهاتف" value={selected.phone} dir="ltr" />
-                <Row label="الشركة" value={selected.company} />
-              </dl>
-
-              {selected.description ? (
-                <div>
-                  <p className="mb-1 text-muted">وصف المشروع</p>
-                  <p className="rounded border border-border p-3">{selected.description}</p>
-                </div>
-              ) : null}
-
-              {Object.keys(selected.requirements ?? {}).length ? (
-                <div>
-                  <p className="mb-1 text-muted">المتطلبات المحددة</p>
-                  <ul className="flex flex-wrap gap-1.5">
-                    {Object.entries(selected.requirements)
-                      .filter(([, value]) => value === true)
-                      .map(([key]) => (
-                        <li
-                          key={key}
-                          className="rounded-full bg-surface-hover px-2 py-0.5 text-xs"
-                        >
-                          {key}
-                        </li>
-                      ))}
-                  </ul>
-                </div>
-              ) : null}
-
-              <div className="flex flex-wrap gap-x-6 gap-y-2">
-                {/* المرفقات والردود في الصفحة الكاملة لا في الدرج */}
-                <Link
-                  href={`/dashboard/crm/requests/${selected.id}`}
-                  className="inline-flex min-h-11 items-center font-medium text-primary hover:underline"
-                >
-                  الصفحة الكاملة للطلب ←
-                </Link>
-                {selected.lead_id ? (
-                  <Link
-                    href={`/dashboard/crm/leads?open=${selected.lead_id}`}
-                    className="inline-flex min-h-11 items-center text-primary hover:underline"
-                  >
-                    العميل المحتمل المرتبط ←
-                  </Link>
-                ) : null}
+            {selected.description ? (
+              <div>
+                <p className="mb-1 text-muted">وصف المشروع</p>
+                <p className="rounded border border-border p-3">{selected.description}</p>
               </div>
+            ) : null}
+
+            {Object.keys(selected.requirements ?? {}).length ? (
+              <div>
+                <p className="mb-1 text-muted">المتطلبات المحددة</p>
+                <ul className="flex flex-wrap gap-1.5">
+                  {Object.entries(selected.requirements)
+                    .filter(([, value]) => value === true)
+                    .map(([key]) => (
+                      <li key={key} className="rounded-full bg-surface-hover px-2 py-0.5 text-xs">
+                        {requirementLabel(key)}
+                      </li>
+                    ))}
+                </ul>
+              </div>
+            ) : null}
+
+            <div className="flex flex-wrap gap-x-6 gap-y-2">
+              {/* المرفقات والردود في الصفحة الكاملة لا في الدرج */}
+              <Link
+                href={`/dashboard/crm/requests/${selected.id}`}
+                className="inline-flex min-h-11 items-center font-medium text-primary hover:underline"
+              >
+                الصفحة الكاملة للطلب ←
+              </Link>
+              {selected.lead_id ? (
+                <Link
+                  href={`/dashboard/crm/leads?open=${selected.lead_id}`}
+                  className="inline-flex min-h-11 items-center text-primary hover:underline"
+                >
+                  العميل المحتمل المرتبط ←
+                </Link>
+              ) : null}
             </div>
           </div>
-        </div>
+        </Drawer>
       ) : null}
     </div>
   );

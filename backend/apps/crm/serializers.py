@@ -346,9 +346,31 @@ class LeadListSerializer(serializers.ModelSerializer):
 
 class LeadDetailSerializer(LeadListSerializer):
     services = serializers.PrimaryKeyRelatedField(many=True, read_only=True)
+    #: من أين جاء: الطلبات والرسائل المرتبطة — الدرج يربط إليها مباشرة
+    requests = serializers.SerializerMethodField()
+    messages = serializers.SerializerMethodField()
+    client_id = serializers.SerializerMethodField()
 
     class Meta(LeadListSerializer.Meta):
-        fields = LeadListSerializer.Meta.fields + ["notes", "services", "member"]
+        fields = LeadListSerializer.Meta.fields + [
+            "notes", "services", "member", "requests", "messages", "client_id",
+        ]
+
+    def get_requests(self, lead) -> list[dict]:
+        return [
+            {"id": item.id, "reference_code": item.reference_code, "created_at": item.created_at}
+            for item in lead.requests.exclude(status="draft").order_by("-created_at")[:10]
+        ]
+
+    def get_messages(self, lead) -> list[dict]:
+        return [
+            {"id": item.id, "subject": item.subject, "created_at": item.created_at}
+            for item in lead.contact_messages.order_by("-created_at")[:10]
+        ]
+
+    def get_client_id(self, lead) -> int | None:
+        client = getattr(lead, "client", None) if self.get_has_client(lead) else None
+        return client.id if client else None
 
 
 class LeadWriteSerializer(serializers.ModelSerializer):
@@ -363,16 +385,17 @@ class LeadWriteSerializer(serializers.ModelSerializer):
 
 class ClientSerializer(serializers.ModelSerializer):
     lead_id = serializers.IntegerField(source="lead.id", read_only=True, default=None)
+    lead_name = serializers.CharField(source="lead.name", read_only=True, default="")
     projects = serializers.PrimaryKeyRelatedField(many=True, read_only=True)
 
     class Meta:
         model = Client
         fields = [
-            "id", "lead_id", "name", "company", "email", "phone", "whatsapp",
+            "id", "lead_id", "lead_name", "name", "company", "email", "phone", "whatsapp",
             "country", "city", "notes", "projects", "client_since", "is_active",
             "created_at",
         ]
-        read_only_fields = ["id", "lead_id", "created_at"]
+        read_only_fields = ["id", "lead_id", "lead_name", "created_at"]
 
 
 class CrmNoteSerializer(serializers.ModelSerializer):
@@ -430,7 +453,11 @@ class FollowUpSerializer(serializers.ModelSerializer):
         return str(target.name) if target else ""
 
     def validate(self, attrs):
-        if not attrs.get("lead") and not attrs.get("client"):
+        # التعديل الجزئي (تأجيل الموعد) لا يرسل الهدف: يُؤخذ من السجل القائم —
+        # كان PATCH بحقل due_at وحده يُرفض بـ«يلزم ربط المتابعة»
+        lead = attrs.get("lead", getattr(self.instance, "lead", None))
+        client = attrs.get("client", getattr(self.instance, "client", None))
+        if not lead and not client:
             raise serializers.ValidationError("يلزم ربط المتابعة بعميل محتمل أو عميل")
         return attrs
 
@@ -452,4 +479,5 @@ class KanbanColumnSerializer(serializers.Serializer):
     status = serializers.CharField()
     status_display = serializers.CharField()
     count = serializers.IntegerField()
+    closed = serializers.BooleanField()
     leads = LeadListSerializer(many=True)

@@ -83,3 +83,67 @@ export function crmDateTime(iso: string | null | undefined): string {
     numberingSystem: 'latn',
   }).format(new Date(iso));
 }
+
+/**
+ * أسماء مفاتيح «المتطلبات» في طلب المشروع كما يراها العميل في النموذج.
+ * كانت اللوحة تعرض المفتاح الخام (marketing_site). المصدر: الترجمة
+ * العربية requestForm.module.* (النموذج الحالي) وrequestForm.requirement.*
+ * (مفاتيح طلبات أقدم ما زالت في القاعدة).
+ */
+export const REQUIREMENT_LABELS: Record<string, string> = {
+  marketing_site: 'موقع تعريفي',
+  dashboard: 'لوحة تحكّم',
+  members: 'نظام أعضاء',
+  blog: 'مدوّنة وتعليقات',
+  store: 'متجر ومدفوعات',
+  pwa: 'تطبيق يُثبَّت من المتصفح',
+  has_design: 'لديه تصميم جاهز',
+  has_backend: 'لديه نظام خلفي',
+  needs_android: 'يحتاج Android',
+  needs_ios: 'يحتاج iOS',
+  needs_offline: 'العمل دون إنترنت',
+  needs_notifications: 'إشعارات',
+  needs_payments: 'دفع إلكتروني',
+  needs_multi_branch: 'تعدد الفروع',
+};
+
+export function requirementLabel(key: string): string {
+  return REQUIREMENT_LABELS[key] ?? key;
+}
+
+/** الحالات المنتهية — تُخفى أعمدتها من Kanban افتراضيًا (نفس قائمة الخادم). */
+export const CLOSED_LEAD_STATUSES = new Set(['completed', 'long_term', 'rejected', 'archived']);
+
+/**
+ * ISO بمنطقة زمنية ⇄ قيمة datetime-local بتوقيت المتصفح. الحقل لا يقبل
+ * المنطقة الزمنية، والإرسال يجب أن يكون UTC.
+ */
+export function toLocalInput(value: string | null | undefined): string {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = (part: number) => String(part).padStart(2, '0');
+  return (
+    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
+    `T${pad(date.getHours())}:${pad(date.getMinutes())}`
+  );
+}
+
+export function fromLocalInput(value: string): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+/** رقم الهاتف لرابط tel: — أرقام و+ فقط، كما في صفحة الرسالة. */
+export function telHref(phone: string): string {
+  return `tel:${phone.replace(/[^\d+]/g, '')}`;
+}
+
+/** قيمة بعد عدد من الأيام من الآن أو من موعد قائم — لأزرار التأجيل. */
+export function shiftDate(iso: string | null | undefined, days: number): string {
+  const base = iso ? new Date(iso) : new Date();
+  // التأجيل من موعد فات يبدأ من الآن، لا من الماضي
+  const start = base.getTime() < Date.now() ? new Date() : base;
+  return new Date(start.getTime() + days * 86_400_000).toISOString();
+}

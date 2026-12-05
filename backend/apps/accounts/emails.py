@@ -29,3 +29,7 @@ def queue_password_reset_email(user, token: str) -> None:
 
 def queue_password_changed_email(user) -> None:
     _enqueue("apps.accounts.tasks.send_password_changed_email", user.pk)
+
+
+def queue_welcome_email(user) -> None:
+    _enqueue("apps.accounts.tasks.send_welcome_email", user.pk)

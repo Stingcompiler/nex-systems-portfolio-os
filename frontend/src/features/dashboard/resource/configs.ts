@@ -56,13 +56,31 @@ const SEO_TAB = { key: 'seo', label: 'SEO' };
 const PUBLISH_TAB = { key: 'publish', label: 'النشر' };
 
 /** حقول SEO المشتركة بين كل المحتوى القابل للنشر. */
+// محركات البحث تقص العنوان بعد نحو 60 حرفًا والوصف بعد نحو 160
 const seoFields = [
-  { name: 'seo_title', label: 'عنوان SEO', type: 'bilingual-text' as const, tab: 'seo',
-    help: 'يظهر في نتيجة البحث. يُترك فارغًا ليُستخدم العنوان الأصلي.' },
-  { name: 'seo_description', label: 'وصف SEO', type: 'bilingual-textarea' as const, tab: 'seo',
-    help: '160 حرفًا تقريبًا.' },
-  { name: 'og_image', label: 'صورة المشاركة', type: 'media' as const, tab: 'seo',
-    help: 'تظهر عند مشاركة الرابط في واتساب ومواقع التواصل.' },
+  {
+    name: 'seo_title',
+    label: 'عنوان SEO',
+    type: 'bilingual-text' as const,
+    tab: 'seo',
+    help: 'يظهر في نتيجة البحث. يُترك فارغًا ليُستخدم العنوان الأصلي.',
+    counter: { unit: 'chars' as const, max: 60 },
+  },
+  {
+    name: 'seo_description',
+    label: 'وصف SEO',
+    type: 'bilingual-textarea' as const,
+    tab: 'seo',
+    help: 'ما يظهر تحت العنوان في نتيجة البحث.',
+    counter: { unit: 'chars' as const, max: 160 },
+  },
+  {
+    name: 'og_image',
+    label: 'صورة المشاركة',
+    type: 'media' as const,
+    tab: 'seo',
+    help: 'تظهر عند مشاركة الرابط في واتساب ومواقع التواصل.',
+  },
 ];
 
 const publishFields = [
@@ -70,6 +88,14 @@ const publishFields = [
   { name: 'is_featured', label: 'مميز', type: 'switch' as const, tab: 'publish' },
   { name: 'display_order', label: 'الترتيب', type: 'number' as const, tab: 'publish' },
 ];
+
+// --------------------------------------------------------------- روابط الموقع العام
+
+/** مسار العنصر في الموقع ما دام منشورًا — غير المنشور لا صفحة له (404). */
+function publishedPath(prefix: string) {
+  return (row: Record<string, unknown>) =>
+    row.is_published && row.slug ? `${prefix}/${String(row.slug)}` : null;
+}
 
 // --------------------------------------------------------------- الخدمات والحلول
 
@@ -86,6 +112,7 @@ function serviceConfig(kind: 'service' | 'solution'): ResourceConfig {
       : 'أنظمة جاهزة للتخصيص حسب القطاع.',
     permission: 'portfolio.change_service',
     publishAction: true,
+    publicPath: publishedPath(isService ? '/services' : '/solutions'),
     createDefaults: { kind },
     columns: [
       { name: 'title_ar', label: 'العنوان' },
@@ -118,39 +145,97 @@ function serviceConfig(kind: 'service' | 'solution'): ResourceConfig {
       { name: 'title', label: 'العنوان', type: 'bilingual-text', tab: 'main' },
       { name: 'sector', label: 'القطاع', type: 'select', options: SECTORS, tab: 'main' },
       { name: 'cover_image', label: 'صورة الغلاف', type: 'media', tab: 'main' },
-      { name: 'short_description', label: 'الوصف المختصر', type: 'bilingual-textarea',
-        tab: 'main', help: 'يظهر في البطاقات — جملتان على الأكثر.' },
-      { name: 'description', label: 'الوصف الكامل', type: 'bilingual-textarea', tab: 'main',
-        help: 'يُنصح بـ 120 كلمة عربية فأكثر. النشر لا يُمنع، لكن اللوحة تنبّهك.' },
+      {
+        name: 'short_description',
+        label: 'الوصف المختصر',
+        type: 'bilingual-textarea',
+        tab: 'main',
+        help: 'يظهر في البطاقات — جملتان على الأكثر.',
+      },
+      {
+        name: 'description',
+        label: 'الوصف الكامل',
+        type: 'bilingual-textarea',
+        tab: 'main',
+        help: 'يُنصح بـ 120 كلمة عربية فأكثر. النشر لا يُمنع، لكن اللوحة تنبّهك.',
+      },
 
-      { name: 'problem', label: 'المشكلة التي تعالجها', type: 'bilingual-textarea', tab: 'main',
-        help: 'بلغة العميل لا بلغة التقنية: ما الذي يعطّله اليوم؟' },
-      { name: 'audience', label: 'لمن تناسب', type: 'json-list', tab: 'main',
+      {
+        name: 'problem',
+        label: 'المشكلة التي تعالجها',
+        type: 'bilingual-textarea',
+        tab: 'main',
+        help: 'بلغة العميل لا بلغة التقنية: ما الذي يعطّله اليوم؟',
+      },
+      {
+        name: 'audience',
+        label: 'لمن تناسب',
+        type: 'json-list',
+        tab: 'main',
         help: 'نوع العميل أو الحالة، بندًا بندًا.',
-        subFields: [{ name: '', label: 'النص', type: 'bilingual-text' }] },
+        subFields: [{ name: '', label: 'النص', type: 'bilingual-text' }],
+      },
 
-      { name: 'features', label: 'المميزات', type: 'json-list', tab: 'details',
+      {
+        name: 'features',
+        label: 'المميزات',
+        type: 'json-list',
+        tab: 'details',
         help: 'يُنصح بثلاث مميزات على الأقل.',
         subFields: [
           { name: 'title', label: 'العنوان', type: 'bilingual-text' },
           { name: 'description', label: 'الوصف', type: 'bilingual-textarea' },
-        ] },
-      { name: 'deliverables', label: 'المخرجات', type: 'json-list', tab: 'details',
-        subFields: [{ name: '', label: 'النص', type: 'bilingual-text' }] },
-      { name: 'client_inputs', label: 'ما نحتاجه من العميل', type: 'json-list', tab: 'details',
-        help: 'ما يجهّزه العميل قبل البدء أو أثناءه: شعار، بيانات، صلاحيات…',
-        subFields: [{ name: '', label: 'النص', type: 'bilingual-text' }] },
-      { name: 'pricing_approach', label: 'كيف تُحدَّد المدة والتكلفة', type: 'bilingual-textarea',
+        ],
+      },
+      {
+        name: 'deliverables',
+        label: 'المخرجات',
+        type: 'json-list',
         tab: 'details',
-        help: 'العوامل التي تغيّر السعر والمدة. لا تذكر رقمًا غير معتمد.' },
+        subFields: [{ name: '', label: 'النص', type: 'bilingual-text' }],
+      },
+      {
+        name: 'client_inputs',
+        label: 'ما نحتاجه من العميل',
+        type: 'json-list',
+        tab: 'details',
+        help: 'ما يجهّزه العميل قبل البدء أو أثناءه: شعار، بيانات، صلاحيات…',
+        subFields: [{ name: '', label: 'النص', type: 'bilingual-text' }],
+      },
+      {
+        name: 'pricing_approach',
+        label: 'كيف تُحدَّد المدة والتكلفة',
+        type: 'bilingual-textarea',
+        tab: 'details',
+        help: 'العوامل التي تغيّر السعر والمدة. لا تذكر رقمًا غير معتمد.',
+      },
       { name: 'price_from', label: 'السعر يبدأ من', type: 'decimal', tab: 'details' },
       { name: 'price_currency', label: 'العملة', type: 'text', tab: 'details' },
       { name: 'price_note', label: 'ملاحظة السعر', type: 'bilingual-text', tab: 'details' },
-      { name: 'duration_estimate', label: 'المدة التقديرية', type: 'bilingual-text', tab: 'details' },
-      { name: 'technologies', label: 'التقنيات', type: 'relation', multiple: true,
-        endpoint: '/technologies/', labelKey: 'name', tab: 'details' },
-      { name: 'related_projects', label: 'مشاريع شاهدة', type: 'relation', multiple: true,
-        endpoint: '/projects/', labelKey: 'title_ar', tab: 'details' },
+      {
+        name: 'duration_estimate',
+        label: 'المدة التقديرية',
+        type: 'bilingual-text',
+        tab: 'details',
+      },
+      {
+        name: 'technologies',
+        label: 'التقنيات',
+        type: 'relation',
+        multiple: true,
+        endpoint: '/technologies/',
+        labelKey: 'name',
+        tab: 'details',
+      },
+      {
+        name: 'related_projects',
+        label: 'مشاريع شاهدة',
+        type: 'relation',
+        multiple: true,
+        endpoint: '/projects/',
+        labelKey: 'title_ar',
+        tab: 'details',
+      },
 
       ...seoFields,
       ...publishFields,
@@ -172,6 +257,11 @@ export const projectsConfig: ResourceConfig = {
   itemLabel: 'المشروع',
   description: 'أعمالك المنفَّذة. لا تعرض اسم عميل بلا إذن صريح منه.',
   permission: 'portfolio.change_project',
+  // المنتج له صفحة منتج تخدم الزائر أكثر من صفحة المشروع
+  publicPath: (row) =>
+    row.is_published && row.slug
+      ? `${row.offering && row.offering !== 'client' ? '/products' : '/projects'}/${String(row.slug)}`
+      : null,
   columns: [
     { name: 'title_ar', label: 'المشروع' },
     { name: 'sector', label: 'القطاع', type: 'choice', map: SECTOR_MAP },
@@ -197,45 +287,98 @@ export const projectsConfig: ResourceConfig = {
     { name: 'summary', label: 'وصف مختصر', type: 'bilingual-textarea', tab: 'main' },
     { name: 'description', label: 'الوصف الكامل', type: 'bilingual-textarea', tab: 'main' },
     { name: 'cover_image', label: 'صورة الغلاف', type: 'media', tab: 'main' },
-    { name: 'images', label: 'معرض الصور', type: 'media-list', tab: 'main', full: true,
-      help: 'تظهر أسفل صفحة المشروع بالترتيب هنا. في صفحة المنتج تصير «جولة في الشاشات»: تعليق كل صورة اسمُ تبويبها، فاكتبه (الاستقبال، الخزينة…).' },
+    {
+      name: 'images',
+      label: 'معرض الصور',
+      type: 'media-list',
+      tab: 'main',
+      full: true,
+      help: 'تظهر أسفل صفحة المشروع بالترتيب هنا. في صفحة المنتج تصير «جولة في الشاشات»: تعليق كل صورة اسمُ تبويبها، فاكتبه (الاستقبال، الخزينة…).',
+    },
 
     { name: 'sector', label: 'القطاع', type: 'select', options: SECTORS, tab: 'details' },
-    { name: 'project_type', label: 'نوع المشروع', type: 'select', options: PROJECT_TYPES, tab: 'details' },
+    {
+      name: 'project_type',
+      label: 'نوع المشروع',
+      type: 'select',
+      options: PROJECT_TYPES,
+      tab: 'details',
+    },
     { name: 'status', label: 'الحالة', type: 'select', options: PROJECT_STATUS, tab: 'details' },
     { name: 'client_name', label: 'اسم العميل', type: 'text', tab: 'details' },
-    { name: 'client_permission', label: 'العميل يسمح بذكر اسمه', type: 'switch', tab: 'details',
-      help: 'بدون إذن يُعرض المشروع مجهّلًا تلقائيًا.' },
-    { name: 'is_anonymized', label: 'عرض مجهّل', type: 'switch', tab: 'details',
-      help: 'يخفي اسم العميل حتى مع إذنه. يُفعَّل تلقائيًا بلا إذن، ويُرفع تلقائيًا عند منح الإذن.' },
-    { name: 'offering', label: 'نوع العرض', type: 'select', options: OFFERINGS, tab: 'details',
-      help: '«منتج نملكه»: نديره نحن (مثل فيزانو)؛ «اسم العميل» فيه اسم العلامة ولا يحتاج إذنًا. «مشروع لعميل نقدّمه منتجًا»: نُفّذ لعميل ونبيعه لغيره (مثل EUST)؛ يبقى اسم العميل خاضعًا للإذن. كلاهما يظهر في قسم المنتجات وله صفحة منتج.' },
+    {
+      name: 'client_permission',
+      label: 'العميل يسمح بذكر اسمه',
+      type: 'switch',
+      tab: 'details',
+      help: 'بدون إذن يُعرض المشروع مجهّلًا تلقائيًا.',
+    },
+    {
+      name: 'is_anonymized',
+      label: 'عرض مجهّل',
+      type: 'switch',
+      tab: 'details',
+      help: 'يخفي اسم العميل حتى مع إذنه. يُفعَّل تلقائيًا بلا إذن، ويُرفع تلقائيًا عند منح الإذن.',
+    },
+    {
+      name: 'offering',
+      label: 'نوع العرض',
+      type: 'select',
+      options: OFFERINGS,
+      tab: 'details',
+      help: '«منتج نملكه»: نديره نحن (مثل فيزانو)؛ «اسم العميل» فيه اسم العلامة ولا يحتاج إذنًا. «مشروع لعميل نقدّمه منتجًا»: نُفّذ لعميل ونبيعه لغيره (مثل EUST)؛ يبقى اسم العميل خاضعًا للإذن. كلاهما يظهر في قسم المنتجات وله صفحة منتج.',
+    },
     { name: 'completed_at', label: 'تاريخ الإنجاز', type: 'date', tab: 'details' },
-    { name: 'technologies', label: 'التقنيات', type: 'relation', multiple: true,
-      endpoint: '/technologies/', labelKey: 'name', tab: 'details' },
+    {
+      name: 'technologies',
+      label: 'التقنيات',
+      type: 'relation',
+      multiple: true,
+      endpoint: '/technologies/',
+      labelKey: 'name',
+      tab: 'details',
+    },
     { name: 'live_url', label: 'رابط الموقع', type: 'url', tab: 'details' },
     { name: 'github_url', label: 'رابط GitHub', type: 'url', tab: 'details' },
     { name: 'play_store_url', label: 'رابط Google Play', type: 'url', tab: 'details' },
     { name: 'app_store_url', label: 'رابط App Store', type: 'url', tab: 'details' },
     { name: 'video_url', label: 'رابط الفيديو', type: 'url', tab: 'details' },
 
-    { name: 'product_steps', label: 'رحلة العمل', type: 'json-list', tab: 'product', full: true,
+    {
+      name: 'product_steps',
+      label: 'رحلة العمل',
+      type: 'json-list',
+      tab: 'product',
+      full: true,
       help: 'تظهر في صفحة المنتج شريطَ خطوات (من الاستقبال حتى التقارير مثلًا). 3 إلى 6 خطوات. لا تظهر الصفحة إلا لمشروع نوعه منتج.',
       subFields: [
         { name: 'title', label: 'الخطوة', type: 'bilingual-text' },
         { name: 'body', label: 'سطر يشرحها', type: 'bilingual-text' },
-      ] },
-    { name: 'product_features', label: 'وحدات النظام', type: 'json-list', tab: 'product', full: true,
+      ],
+    },
+    {
+      name: 'product_features',
+      label: 'وحدات النظام',
+      type: 'json-list',
+      tab: 'product',
+      full: true,
       help: 'ما يشمله النظام فعلًا — وحدة لكل عنصر.',
       subFields: [
         { name: 'title', label: 'الوحدة', type: 'bilingual-text' },
         { name: 'body', label: 'ما تفعله', type: 'bilingual-textarea' },
-      ] },
-    { name: 'product_faqs', label: 'أسئلة شائعة عن المنتج', type: 'json-list', tab: 'product', full: true,
+      ],
+    },
+    {
+      name: 'product_faqs',
+      label: 'أسئلة شائعة عن المنتج',
+      type: 'json-list',
+      tab: 'product',
+      full: true,
       subFields: [
         { name: 'question', label: 'السؤال', type: 'bilingual-text' },
         { name: 'answer', label: 'الجواب', type: 'bilingual-textarea' },
-      ] },
+      ],
+    },
 
     ...seoFields,
     ...publishFields,
@@ -252,6 +395,7 @@ export const caseStudiesConfig: ResourceConfig = {
   itemLabel: 'دراسة الحالة',
   description: 'أقوى دليل على قدرتك — اربط كل دراسة بمشروع منفَّذ.',
   permission: 'portfolio.change_casestudy',
+  publicPath: publishedPath('/case-studies'),
   columns: [
     { name: 'title_ar', label: 'العنوان' },
     { name: 'is_published', label: 'منشور', type: 'boolean' },
@@ -265,8 +409,14 @@ export const caseStudiesConfig: ResourceConfig = {
     PUBLISH_TAB,
   ],
   fields: [
-    { name: 'project', label: 'المشروع', type: 'relation', endpoint: '/projects/',
-      labelKey: 'title_ar', tab: 'main' },
+    {
+      name: 'project',
+      label: 'المشروع',
+      type: 'relation',
+      endpoint: '/projects/',
+      labelKey: 'title_ar',
+      tab: 'main',
+    },
     { name: 'title', label: 'العنوان', type: 'bilingual-text', tab: 'main' },
     { name: 'overview', label: 'نبذة', type: 'bilingual-textarea', tab: 'main' },
     { name: 'diagram_image', label: 'مخطط UML أو ERD', type: 'media', tab: 'main' },
@@ -279,21 +429,38 @@ export const caseStudiesConfig: ResourceConfig = {
 
     { name: 'results', label: 'النتائج', type: 'bilingual-textarea', tab: 'extra' },
     { name: 'lessons', label: 'الدروس المستفادة', type: 'bilingual-textarea', tab: 'extra' },
-    { name: 'metrics', label: 'أرقام النتائج', type: 'json-list', tab: 'extra',
+    {
+      name: 'metrics',
+      label: 'أرقام النتائج',
+      type: 'json-list',
+      tab: 'extra',
       help: 'أرقام حقيقية فقط، ولكل رقم مصدره وفترة قياسه. بلا قياس؟ اكتب النتيجة نصًا في «النتائج».',
       subFields: [
         { name: 'label', label: 'التسمية', type: 'bilingual-text' },
         { name: 'value', label: 'القيمة', type: 'text' },
         { name: 'source', label: 'المصدر', type: 'bilingual-text' },
         { name: 'period', label: 'فترة القياس', type: 'bilingual-text' },
-      ] },
-    { name: 'development_phases', label: 'مراحل التطوير', type: 'json-list', tab: 'extra',
+      ],
+    },
+    {
+      name: 'development_phases',
+      label: 'مراحل التطوير',
+      type: 'json-list',
+      tab: 'extra',
       subFields: [
         { name: 'title', label: 'العنوان', type: 'bilingual-text' },
         { name: 'description', label: 'الوصف', type: 'bilingual-textarea' },
-      ] },
-    { name: 'related_services', label: 'خدمات مرتبطة', type: 'relation', multiple: true,
-      endpoint: '/services/', labelKey: 'title_ar', tab: 'extra' },
+      ],
+    },
+    {
+      name: 'related_services',
+      label: 'خدمات مرتبطة',
+      type: 'relation',
+      multiple: true,
+      endpoint: '/services/',
+      labelKey: 'title_ar',
+      tab: 'extra',
+    },
 
     ...seoFields,
     { name: 'is_published', label: 'منشور', type: 'switch', tab: 'publish' },
@@ -311,8 +478,12 @@ export const technologiesConfig: ResourceConfig = {
   permission: 'portfolio.change_technology',
   columns: [
     { name: 'name', label: 'الاسم', sortable: true },
-    { name: 'category', label: 'التصنيف', type: 'choice',
-      map: Object.fromEntries(TECH_CATEGORIES.map((entry) => [entry.value, entry.label])) },
+    {
+      name: 'category',
+      label: 'التصنيف',
+      type: 'choice',
+      map: Object.fromEntries(TECH_CATEGORIES.map((entry) => [entry.value, entry.label])),
+    },
     { name: 'proficiency', label: 'الإتقان', type: 'number', sortable: true },
     { name: 'is_featured', label: 'مميزة', type: 'boolean' },
     { name: 'is_active', label: 'مفعّلة', type: 'boolean' },
@@ -325,8 +496,12 @@ export const technologiesConfig: ResourceConfig = {
     { name: 'proficiency', label: 'مستوى الإتقان (1–5)', type: 'number', min: 1, max: 5 },
     // الشعار يُرسم قناعًا أحادي اللون في الموقع: يرث لون سياقه ويعمل في
     // الوضعين بملف واحد. ألوان الملف الأصلية تُهمل — SVG أو PNG شفاف.
-    { name: 'logo', label: 'الشعار', type: 'media',
-      help: 'SVG أحادي اللون بخلفية شفافة يُفضَّل. يظهر شعارًا في الرئيسية بدل الاسم؛ بدونه تُعرض التقنية شارةً نصية.' },
+    {
+      name: 'logo',
+      label: 'الشعار',
+      type: 'media',
+      help: 'SVG أحادي اللون بخلفية شفافة يُفضَّل. يظهر شعارًا في الرئيسية بدل الاسم؛ بدونه تُعرض التقنية شارةً نصية.',
+    },
     { name: 'color', label: 'اللون', type: 'text', placeholder: '#2563EB' },
     { name: 'description', label: 'الوصف', type: 'bilingual-textarea' },
     { name: 'is_featured', label: 'مميزة (تظهر في الرئيسية)', type: 'switch' },
@@ -357,9 +532,19 @@ export const testimonialsConfig: ResourceConfig = {
     { name: 'content', label: 'نص الشهادة', type: 'bilingual-textarea' },
     { name: 'rating', label: 'التقييم (1–5)', type: 'number', min: 1, max: 5 },
     { name: 'avatar', label: 'الصورة', type: 'media' },
-    { name: 'project', label: 'المشروع', type: 'relation', endpoint: '/projects/', labelKey: 'title_ar' },
-    { name: 'proof_url', label: 'رابط يثبت الشهادة', type: 'url',
-      help: 'رابط LinkedIn أو رسالة عامة — يرفع المصداقية كثيرًا.' },
+    {
+      name: 'project',
+      label: 'المشروع',
+      type: 'relation',
+      endpoint: '/projects/',
+      labelKey: 'title_ar',
+    },
+    {
+      name: 'proof_url',
+      label: 'رابط يثبت الشهادة',
+      type: 'url',
+      help: 'رابط LinkedIn أو رسالة عامة — يرفع المصداقية كثيرًا.',
+    },
     { name: 'is_published', label: 'منشورة', type: 'switch' },
     { name: 'is_featured', label: 'مميزة', type: 'switch' },
     { name: 'display_order', label: 'الترتيب', type: 'number' },
@@ -404,21 +589,35 @@ export const faqsConfig: ResourceConfig = {
   paginated: false,
   columns: [
     { name: 'question_ar', label: 'السؤال' },
-    { name: 'scope', label: 'النطاق', type: 'choice',
-      map: { global: 'عام', service: 'خدمة', pricing: 'الأسعار', process: 'طريقة العمل' } },
+    {
+      name: 'scope',
+      label: 'النطاق',
+      type: 'choice',
+      map: { global: 'عام', service: 'خدمة', pricing: 'الأسعار', process: 'طريقة العمل' },
+    },
     { name: 'is_active', label: 'مفعّل', type: 'boolean' },
   ],
   fields: [
     { name: 'question', label: 'السؤال', type: 'bilingual-text' },
     { name: 'answer', label: 'الإجابة', type: 'bilingual-textarea' },
-    { name: 'scope', label: 'النطاق', type: 'select',
+    {
+      name: 'scope',
+      label: 'النطاق',
+      type: 'select',
       options: [
         { value: 'global', label: 'عام' },
         { value: 'service', label: 'خاص بخدمة' },
         { value: 'pricing', label: 'الأسعار' },
         { value: 'process', label: 'طريقة العمل' },
-      ] },
-    { name: 'service', label: 'الخدمة', type: 'relation', endpoint: '/services/', labelKey: 'title_ar' },
+      ],
+    },
+    {
+      name: 'service',
+      label: 'الخدمة',
+      type: 'relation',
+      endpoint: '/services/',
+      labelKey: 'title_ar',
+    },
     { name: 'is_active', label: 'مفعّل', type: 'switch' },
     { name: 'display_order', label: 'الترتيب', type: 'number' },
   ],
@@ -460,20 +659,28 @@ export const resourcesConfig: ResourceConfig = {
   permission: 'portfolio.change_resource',
   columns: [
     { name: 'title_ar', label: 'العنوان' },
-    { name: 'kind', label: 'النوع', type: 'choice',
-      map: { pdf: 'ملف PDF', link: 'رابط', tool: 'أداة', template: 'قالب' } },
+    {
+      name: 'kind',
+      label: 'النوع',
+      type: 'choice',
+      map: { pdf: 'ملف PDF', link: 'رابط', tool: 'أداة', template: 'قالب' },
+    },
     { name: 'is_published', label: 'منشور', type: 'boolean' },
   ],
   fields: [
     { name: 'title', label: 'العنوان', type: 'bilingual-text' },
     { name: 'description', label: 'الوصف', type: 'bilingual-textarea' },
-    { name: 'kind', label: 'النوع', type: 'select',
+    {
+      name: 'kind',
+      label: 'النوع',
+      type: 'select',
       options: [
         { value: 'pdf', label: 'ملف PDF' },
         { value: 'link', label: 'رابط' },
         { value: 'tool', label: 'أداة' },
         { value: 'template', label: 'قالب' },
-      ] },
+      ],
+    },
     { name: 'file', label: 'الملف', type: 'media' },
     { name: 'url', label: 'الرابط', type: 'url' },
     { name: 'cover_image', label: 'صورة الغلاف', type: 'media' },
@@ -579,7 +786,10 @@ export const socialLinksConfig: ResourceConfig = {
     { name: 'is_active', label: 'مفعّل', type: 'boolean' },
   ],
   fields: [
-    { name: 'platform', label: 'المنصة', type: 'select',
+    {
+      name: 'platform',
+      label: 'المنصة',
+      type: 'select',
       options: [
         { value: 'github', label: 'GitHub' },
         { value: 'linkedin', label: 'LinkedIn' },
@@ -591,7 +801,8 @@ export const socialLinksConfig: ResourceConfig = {
         { value: 'whatsapp', label: 'WhatsApp' },
         { value: 'email', label: 'البريد' },
         { value: 'other', label: 'أخرى' },
-      ] },
+      ],
+    },
     { name: 'label', label: 'التسمية', type: 'text' },
     { name: 'url', label: 'الرابط', type: 'url' },
     { name: 'is_active', label: 'مفعّل', type: 'switch' },
@@ -629,41 +840,101 @@ export const postsConfig: ResourceConfig = {
   itemLabel: 'المقال',
   description: 'لا يُنشر مقال دون 100 كلمة عربية على الأقل. المجدول يُنشر آليًا في موعده.',
   permission: 'blog.change_post',
+  // المقال يُرى حين يكون «منشورًا» وحلّ موعده — المجدول لا صفحة له بعد
+  publicPath: (row) =>
+    row.status === 'published' &&
+    row.slug &&
+    (!row.published_at || new Date(String(row.published_at)) <= new Date())
+      ? `/blog/${String(row.slug)}`
+      : null,
   columns: [
     { name: 'title_ar', label: 'العنوان' },
-    { name: 'status', label: 'الحالة', type: 'status', map: POST_STATUS_MAP, tones: POST_STATUS_TONES },
+    {
+      name: 'status',
+      label: 'الحالة',
+      type: 'status',
+      map: POST_STATUS_MAP,
+      tones: POST_STATUS_TONES,
+    },
     { name: 'view_count', label: 'المشاهدات', type: 'number', sortable: true },
     { name: 'is_featured', label: 'مميز', type: 'boolean' },
     { name: 'published_at', label: 'النشر', type: 'date', sortable: true },
   ],
-  filters: [{ name: 'is_featured', label: 'مميز',
-    options: [{ value: 'true', label: 'نعم' }, { value: 'false', label: 'لا' }] }],
-  tabs: [
-    { key: 'main', label: 'المحتوى' },
-    { key: 'meta', label: 'التصنيف والنشر' },
-    SEO_TAB,
+  filters: [
+    { name: 'status', label: 'الحالة', options: POST_STATUSES },
+    {
+      name: 'is_featured',
+      label: 'مميز',
+      options: [
+        { value: 'true', label: 'نعم' },
+        { value: 'false', label: 'لا' },
+      ],
+    },
   ],
+  tabs: [{ key: 'main', label: 'المحتوى' }, { key: 'meta', label: 'التصنيف والنشر' }, SEO_TAB],
   fields: [
     { name: 'title', label: 'العنوان', type: 'bilingual-text', tab: 'main' },
-    { name: 'excerpt', label: 'الملخص', type: 'bilingual-textarea', tab: 'main',
-      help: 'يظهر في البطاقات ونتائج البحث — مطلوب للنشر.' },
-    { name: 'content', label: 'المحتوى', type: 'bilingual-textarea', tab: 'main',
-      help: 'يُنصح بـ 100 كلمة عربية فأكثر. فقرات مفصولة بسطر فارغ.' },
+    {
+      name: 'excerpt',
+      label: 'الملخص',
+      type: 'bilingual-textarea',
+      tab: 'main',
+      help: 'يظهر في البطاقات ونتائج البحث — مطلوب للنشر.',
+    },
+    {
+      name: 'content',
+      label: 'المحتوى',
+      type: 'bilingual-textarea',
+      tab: 'main',
+      help: 'فقرات مفصولة بسطر فارغ.',
+      counter: { unit: 'words', min: 100, arabicOnly: true },
+    },
     { name: 'cover_image', label: 'صورة الغلاف', type: 'media', tab: 'main' },
 
-    { name: 'category', label: 'التصنيف', type: 'relation',
-      endpoint: '/categories/', labelKey: 'name_ar', tab: 'meta' },
-    { name: 'tags', label: 'الوسوم', type: 'relation', multiple: true,
-      endpoint: '/tags/', labelKey: 'name_ar', tab: 'meta' },
-    { name: 'status', label: 'الحالة', type: 'select', options: POST_STATUSES, tab: 'meta',
-      help: 'المجدول يحتاج تاريخ نشر مستقبليًا.' },
-    { name: 'published_at', label: 'تاريخ النشر ووقته', type: 'datetime', tab: 'meta',
-      help: 'بتوقيت جهازك. اتركه فارغًا لينضبط تلقائيًا عند النشر؛ للجدولة اختر وقتًا مستقبليًا.' },
+    {
+      name: 'category',
+      label: 'التصنيف',
+      type: 'relation',
+      endpoint: '/categories/',
+      labelKey: 'name_ar',
+      tab: 'meta',
+    },
+    {
+      name: 'tags',
+      label: 'الوسوم',
+      type: 'relation',
+      multiple: true,
+      endpoint: '/tags/',
+      labelKey: 'name_ar',
+      tab: 'meta',
+    },
+    {
+      name: 'status',
+      label: 'الحالة',
+      type: 'select',
+      options: POST_STATUSES,
+      tab: 'meta',
+      help: 'المجدول يحتاج تاريخ نشر مستقبليًا.',
+    },
+    {
+      name: 'published_at',
+      label: 'تاريخ النشر ووقته',
+      type: 'datetime',
+      tab: 'meta',
+      help: 'بتوقيت جهازك. اتركه فارغًا لينضبط تلقائيًا عند النشر؛ للجدولة اختر وقتًا مستقبليًا.',
+    },
     { name: 'is_featured', label: 'مميز', type: 'switch', tab: 'meta' },
     { name: 'allow_comments', label: 'يسمح بالتعليقات', type: 'switch', tab: 'meta' },
-    { name: 'related_posts', label: 'مقالات مرتبطة', type: 'relation', multiple: true,
-      endpoint: '/posts/', labelKey: 'title_ar', tab: 'meta',
-      help: 'اتركها فارغة لاقتراح مقالات التصنيف تلقائيًا.' },
+    {
+      name: 'related_posts',
+      label: 'مقالات مرتبطة',
+      type: 'relation',
+      multiple: true,
+      endpoint: '/posts/',
+      labelKey: 'title_ar',
+      tab: 'meta',
+      help: 'اتركها فارغة لاقتراح مقالات التصنيف تلقائيًا.',
+    },
 
     ...seoFields,
   ],
@@ -705,9 +976,7 @@ export const tagsConfig: ResourceConfig = {
     { name: 'name_ar', label: 'الاسم' },
     { name: 'usage_count', label: 'الاستخدام', type: 'number' },
   ],
-  fields: [
-    { name: 'name', label: 'الاسم', type: 'bilingual-text' },
-  ],
+  fields: [{ name: 'name', label: 'الاسم', type: 'bilingual-text' }],
 };
 
 // --------------------------------------------------------------- البريد المحظور
@@ -725,8 +994,12 @@ export const blockedEmailsConfig: ResourceConfig = {
     { name: 'created_at', label: 'التاريخ', type: 'date' },
   ],
   fields: [
-    { name: 'value', label: 'البريد أو النطاق', type: 'text',
-      placeholder: 'spam@x.com أو @spam.com' },
+    {
+      name: 'value',
+      label: 'البريد أو النطاق',
+      type: 'text',
+      placeholder: 'spam@x.com أو @spam.com',
+    },
     { name: 'reason', label: 'السبب', type: 'text' },
   ],
 };
@@ -766,9 +1039,16 @@ export const usersConfig: ResourceConfig = {
     { name: 'full_name', label: 'الاسم الكامل', type: 'text' },
     { name: 'email', label: 'البريد الإلكتروني', type: 'email' },
     { name: 'phone', label: 'الهاتف', type: 'text' },
-    { name: 'password', label: 'كلمة المرور', type: 'password',
-      help: 'يُترك فارغًا عند التعديل للإبقاء على كلمة المرور الحالية.' },
-    { name: 'role', label: 'الدور', type: 'select',
+    {
+      name: 'password',
+      label: 'كلمة المرور',
+      type: 'password',
+      help: 'يُترك فارغًا عند التعديل للإبقاء على كلمة المرور الحالية.',
+    },
+    {
+      name: 'role',
+      label: 'الدور',
+      type: 'select',
       options: [
         { value: 'super_admin', label: 'مدير عام' },
         { value: 'content_manager', label: 'مدير محتوى' },
@@ -777,12 +1057,17 @@ export const usersConfig: ResourceConfig = {
         { value: 'marketing_manager', label: 'مدير تسويق' },
         { value: 'member', label: 'عضو' },
         { value: 'client', label: 'عميل' },
-      ] },
-    { name: 'preferred_language', label: 'اللغة المفضلة', type: 'select',
+      ],
+    },
+    {
+      name: 'preferred_language',
+      label: 'اللغة المفضلة',
+      type: 'select',
       options: [
         { value: 'ar', label: 'العربية' },
         { value: 'en', label: 'English' },
-      ] },
+      ],
+    },
     { name: 'is_active', label: 'نشط', type: 'switch' },
   ],
 };
@@ -806,12 +1091,22 @@ export const emailTemplatesConfig: ResourceConfig = {
   ],
   fields: [
     { name: 'name', label: 'الاسم', type: 'text', required: true },
-    { name: 'key', label: 'المفتاح', type: 'text', required: true,
-      help: 'أحرف لاتينية وشرطات، مثل simple-announcement' },
+    {
+      name: 'key',
+      label: 'المفتاح',
+      type: 'text',
+      required: true,
+      help: 'أحرف لاتينية وشرطات، مثل simple-announcement',
+    },
     { name: 'is_active', label: 'مفعّل', type: 'switch' },
     { name: 'subject', label: 'الموضوع الافتراضي', type: 'bilingual-text', full: true },
-    { name: 'html', label: 'HTML', type: 'bilingual-textarea', full: true,
-      help: 'اترك لغة فارغة لاستخدام القالب الافتراضي لتلك اللغة.' },
+    {
+      name: 'html',
+      label: 'HTML',
+      type: 'bilingual-textarea',
+      full: true,
+      help: 'اترك لغة فارغة لاستخدام القالب الافتراضي لتلك اللغة.',
+    },
   ],
   searchable: true,
 };
@@ -821,7 +1116,8 @@ export const interestsConfig: ResourceConfig = {
   endpoint: '/interests/manage/',
   title: 'اهتمامات النشرة',
   itemLabel: 'الاهتمام',
-  description: 'ما يختاره المشترك ليستقبل ما يخصه فقط. المفاتيح الخمسة الافتراضية مرتبطة بإنشاء الحملات من المحتوى.',
+  description:
+    'ما يختاره المشترك ليستقبل ما يخصه فقط. المفاتيح الخمسة الافتراضية مرتبطة بإنشاء الحملات من المحتوى.',
   permission: 'newsletter.change_interest',
   paginated: false,
   columns: [

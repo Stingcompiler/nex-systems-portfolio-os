@@ -52,6 +52,20 @@ export interface FieldConfig {
   full?: boolean;
   min?: number;
   max?: number;
+  /**
+   * عدّاد حي تحت الحقل: كلمات (للمحتوى العربي وحد النشر) أو أحرف (لعنوان
+   * ووصف SEO). `min` حد أدنى يُطلب، `max` حد يُنصح بعدم تجاوزه.
+   * للحقول الثنائية يُحسب على اللغة المعروضة.
+   */
+  counter?: FieldCounter;
+}
+
+export interface FieldCounter {
+  unit: 'words' | 'chars';
+  min?: number;
+  max?: number;
+  /** يُحسب على العربية وحدها (قاعدة النشر تخص المحتوى العربي) */
+  arabicOnly?: boolean;
 }
 
 export type BadgeTone = 'default' | 'primary' | 'accent' | 'success' | 'warning' | 'danger';
@@ -102,4 +116,9 @@ export interface ResourceConfig {
   /** إجراءات إضافية على السطر */
   publishAction?: boolean;
   emptyHint?: string;
+  /**
+   * مسار العنصر في الموقع العام (بلا بادئة اللغة) أو null حين لا يُرى
+   * للزائر بعد (غير منشور). يظهر رابط «عرضه في الموقع» في الصف وفي النموذج.
+   */
+  publicPath?: (row: Record<string, unknown>) => string | null;
 }

@@ -7,13 +7,10 @@ import {
   Check,
   CircleDashed,
   Clock3,
-  FileText,
   Mail,
-  MessageSquare,
   PenLine,
   Send,
   TriangleAlert,
-  UserCheck,
   UserMinus,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -177,7 +174,7 @@ function WeeklyChart({ series }: { series: CrmBlock['weekly_requests'] }) {
   const dayFmt = new Intl.DateTimeFormat('ar', { weekday: 'short' });
 
   return (
-    <section className="rounded-xl border border-border bg-surface p-5 shadow-subtle">
+    <section className="rounded-xl border border-border bg-surface p-5">
       <h2 className="mb-4 text-sm font-semibold">الطلبات الواردة — آخر 7 أيام</h2>
       <div className="flex h-40 items-end justify-between gap-2">
         {series.map((point) => {
@@ -209,81 +206,179 @@ function followUpHref(item: CrmBlock['follow_ups_today'][number]) {
   return '/dashboard/crm/follow-ups';
 }
 
-function FollowUpsToday({
-  items,
-  total,
-  overdue,
-}: {
-  items: CrmBlock['follow_ups_today'];
-  total: number;
-  overdue: number;
-}) {
-  const timeFmt = new Intl.DateTimeFormat('ar', {
-    hour: '2-digit',
-    minute: '2-digit',
-    numberingSystem: 'latn',
-  });
+type Urgency = 'danger' | 'warning' | 'info';
+
+interface InboxItem {
+  key: string;
+  title: string;
+  meta?: string;
+  urgency: Urgency;
+  href: string;
+  action: string;
+}
+
+const DOT: Record<Urgency, string> = {
+  danger: 'bg-danger',
+  warning: 'bg-warning',
+  info: 'bg-primary',
+};
+
+/**
+ * ما ينتظرك اليوم من كل الأقسام في قائمة واحدة، الأشد إلحاحًا أولًا.
+ *
+ * كانت الصفحة تبدأ بأرقام الشهر، وأغلبها أصفار، فيضيع ما يحتاج ردًّا الآن
+ * بينها. كل سطر هنا له إجراء واحد يقود إلى مكان حلّه مباشرة.
+ */
+function buildInbox(data: Summary): InboxItem[] {
+  const items: InboxItem[] = [];
   const dateFmt = new Intl.DateTimeFormat('ar', {
     day: 'numeric',
     month: 'short',
     numberingSystem: 'latn',
   });
+  const timeFmt = new Intl.DateTimeFormat('ar', {
+    hour: '2-digit',
+    minute: '2-digit',
+    numberingSystem: 'latn',
+  });
+  const { crm, community, my_posts: posts } = data;
 
+  if (crm?.pending_requests) {
+    items.push({
+      key: 'requests',
+      title:
+        crm.pending_requests === 1
+          ? 'طلب مشروع بانتظار المراجعة'
+          : `${crm.pending_requests} طلبات مشاريع بانتظار المراجعة`,
+      urgency: 'danger',
+      href: '/dashboard/crm/requests',
+      action: 'راجِع',
+    });
+  }
+  if (crm?.unanswered_messages) {
+    items.push({
+      key: 'messages',
+      title:
+        crm.unanswered_messages === 1
+          ? 'رسالة تواصل بلا ردّ'
+          : `${crm.unanswered_messages} رسائل تواصل بلا ردّ`,
+      meta: crm.unanswered_oldest_days
+        ? `أقدمها قبل ${crm.unanswered_oldest_days} يومًا`
+        : 'وصلت اليوم',
+      urgency: crm.unanswered_oldest_days >= 2 ? 'danger' : 'warning',
+      href: '/dashboard/crm/messages',
+      action: 'ردّ',
+    });
+  }
+  for (const item of crm?.follow_ups_today ?? []) {
+    items.push({
+      key: `follow-up-${item.id}`,
+      title: item.title || 'متابعة',
+      meta: [
+        item.target,
+        item.due_at
+          ? item.overdue
+            ? `متأخرة منذ ${dateFmt.format(new Date(item.due_at))}`
+            : `اليوم ${timeFmt.format(new Date(item.due_at))}`
+          : '',
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      urgency: item.overdue ? 'danger' : 'warning',
+      href: followUpHref(item),
+      action: 'افتح',
+    });
+  }
+  const moreFollowUps = (crm?.follow_ups_due_count ?? 0) - (crm?.follow_ups_today.length ?? 0);
+  if (moreFollowUps > 0) {
+    items.push({
+      key: 'follow-ups-more',
+      title: `${moreFollowUps} متابعات مستحقة أخرى`,
+      urgency: 'warning',
+      href: '/dashboard/crm/follow-ups',
+      action: 'الكل',
+    });
+  }
+  if (community?.reported_comments) {
+    items.push({
+      key: 'reports',
+      title: `${community.reported_comments} تعليقات مبلّغ عنها`,
+      urgency: 'danger',
+      href: '/dashboard/community/reports',
+      action: 'راجِع',
+    });
+  }
+  if (community?.pending_comments) {
+    items.push({
+      key: 'comments',
+      title: `${community.pending_comments} تعليقات بانتظار الإشراف`,
+      urgency: 'warning',
+      href: '/dashboard/community/comments',
+      action: 'راجِع',
+    });
+  }
+  if (posts?.in_review) {
+    items.push({
+      key: 'posts-review',
+      title: `${posts.in_review} مقالات بانتظار الاعتماد`,
+      urgency: 'info',
+      href: '/dashboard/blog/posts?status=in_review',
+      action: 'افتح',
+    });
+  }
+
+  const order: Record<Urgency, number> = { danger: 0, warning: 1, info: 2 };
+  return items.sort((a, b) => order[a.urgency] - order[b.urgency]);
+}
+
+function TodayInbox({ items }: { items: InboxItem[] }) {
   return (
-    <section className="rounded-xl border border-border bg-surface p-5 shadow-subtle">
-      <div className="mb-4 flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">
-          متابعات مستحقة
-          {overdue ? ' ' : null}
-          {overdue ? (
-            <span className="ms-2 rounded-full bg-danger-soft px-2 py-0.5 text-xs font-medium text-danger">
-              <span className="num">{overdue}</span> متأخرة
-            </span>
-          ) : null}
+    <section
+      aria-labelledby="inbox-heading"
+      className="mb-8 overflow-hidden rounded-xl border border-border bg-surface"
+    >
+      <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3">
+        <h2 id="inbox-heading" className="text-sm font-semibold">
+          يحتاج إجراء
         </h2>
-        <Link href="/dashboard/crm/follow-ups" className="text-xs text-primary hover:underline">
-          {total > items.length ? (
-            <>
-              الكل (<span className="num">{total}</span>)
-            </>
-          ) : (
-            'الكل'
-          )}
-        </Link>
+        {items.length ? <span className="text-xs text-muted">الأكثر إلحاحًا أولًا</span> : null}
       </div>
-
       {items.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 py-8 text-center">
-          <Check className="size-6 shrink-0 text-success" aria-hidden="true" />
-          <p className="text-sm text-muted">لا متابعات مستحقّة اليوم.</p>
+        <div className="flex items-center gap-3 px-5 py-6">
+          <Check className="size-5 shrink-0 text-success" aria-hidden="true" />
+          <div>
+            <p className="font-medium">لا شيء ينتظرك الآن</p>
+            <p className="text-sm text-muted">ستظهر هنا الطلبات والرسائل والمتابعات حين تصل.</p>
+          </div>
         </div>
       ) : (
-        <ul className="flex flex-col divide-y divide-border">
+        <ul className="divide-y divide-border">
           {items.map((item) => (
-            <li key={item.id}>
+            <li key={item.key}>
               <Link
-                href={followUpHref(item)}
-                className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-3 hover:bg-surface-hover"
+                href={item.href}
+                className="group flex min-h-14 items-center gap-3 px-5 py-2.5 transition-colors duration-fast hover:bg-surface-hover"
               >
-                <Clock3
-                  className={`size-6 shrink-0 ${item.overdue ? 'text-danger' : 'text-warning'}`}
+                <span
+                  className={cn('size-2 shrink-0 rounded-full', DOT[item.urgency])}
                   aria-hidden="true"
                 />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate-line text-sm font-medium">{item.title || 'متابعة'}</p>
-                  {item.target ? (
-                    <p className="truncate-line text-xs text-muted">{item.target}</p>
+                <span className="min-w-0 flex-1">
+                  <span className="truncate-line block text-sm font-medium">{item.title}</span>
+                  {item.meta ? (
+                    <span
+                      className={cn(
+                        'truncate-line block text-xs',
+                        item.urgency === 'danger' ? 'text-danger' : 'text-muted',
+                      )}
+                    >
+                      {item.meta}
+                    </span>
                   ) : null}
-                </div>
-                {item.due_at ? (
-                  <span
-                    className={`num shrink-0 text-xs ${item.overdue ? 'font-medium text-danger' : 'text-muted'}`}
-                  >
-                    {item.overdue
-                      ? dateFmt.format(new Date(item.due_at))
-                      : timeFmt.format(new Date(item.due_at))}
-                  </span>
-                ) : null}
+                </span>
+                <span className="shrink-0 rounded-lg border border-border px-3 py-1 text-xs font-medium group-hover:border-primary group-hover:text-primary">
+                  {item.action}
+                </span>
               </Link>
             </li>
           ))}
@@ -294,7 +389,7 @@ function FollowUpsToday({
 }
 
 const GRID =
-  'grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-4';
+  'grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border lg:grid-cols-4';
 
 function SectionTitle({ children, action }: { children: string; action?: React.ReactNode }) {
   return (
@@ -310,84 +405,105 @@ function signed(value: number, suffix: string) {
 }
 
 function CrmSection({ crm }: { crm: CrmBlock }) {
+  const openLeads = (crm.lead_pipeline ?? []).reduce((sum, stage) => sum + stage.count, 0);
+  const weekTotal = crm.weekly_requests.reduce((sum, point) => sum + point.value, 0);
   return (
     <section aria-label="العملاء والطلبات" className="mb-8">
       <SectionTitle>العملاء والطلبات — آخر 30 يومًا</SectionTitle>
-      <div className={cn(GRID, 'mb-4 lg:grid-cols-3')}>
+      <div className={cn(GRID, 'mb-4')}>
         <ActivityCard
           label="طلبات جديدة"
           value={crm.new_requests}
-          delta={
-            crm.pending_requests
-              ? `${crm.pending_requests} بانتظار المراجعة`
-              : signed(crm.new_requests_delta_pct, 'عن الشهر الماضي')
-          }
-          tone={
-            crm.pending_requests
-              ? 'warning'
-              : crm.new_requests_delta_pct >= 0
-                ? 'success'
-                : 'danger'
-          }
-          icon={FileText}
+          delta={signed(crm.new_requests_delta_pct, 'عن الشهر الماضي')}
+          tone={crm.new_requests_delta_pct >= 0 ? 'success' : 'danger'}
           href="/dashboard/crm/requests"
         />
         <ActivityCard
           label="عملاء نشطون"
           value={crm.active_clients}
-          delta={`+${crm.new_clients_month} هذا الشهر`}
+          delta={crm.new_clients_month ? `+${crm.new_clients_month} هذا الشهر` : undefined}
           tone="success"
-          icon={UserCheck}
           href="/dashboard/crm/clients"
         />
+        <ActivityCard label="عملاء محتملون مفتوحون" value={openLeads} href="/dashboard/crm/leads" />
         <ActivityCard
           label="رسائل بلا ردّ"
           value={crm.unanswered_messages}
-          delta={
-            crm.unanswered_messages ? `أقدمها قبل ${crm.unanswered_oldest_days} يومًا` : 'لا متأخرات'
-          }
           tone={crm.unanswered_messages ? 'warning' : 'default'}
-          icon={MessageSquare}
           href="/dashboard/crm/messages"
         />
       </div>
-      <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
-        <WeeklyChart series={crm.weekly_requests} />
-        <FollowUpsToday
-          items={crm.follow_ups_today}
-          total={crm.follow_ups_due_count ?? crm.follow_ups_today.length}
-          overdue={crm.follow_ups_overdue_count ?? 0}
-        />
+      <div className="grid gap-4 lg:grid-cols-2">
+        {weekTotal ? (
+          <WeeklyChart series={crm.weekly_requests} />
+        ) : (
+          <section className="rounded-xl border border-border bg-surface p-5">
+            <h2 className="text-sm font-semibold">الطلبات الواردة — آخر 7 أيام</h2>
+            <p className="mt-2 text-sm text-muted">لم يصل طلب هذا الأسبوع.</p>
+          </section>
+        )}
+        {crm.lead_pipeline ? <LeadPipeline stages={crm.lead_pipeline} /> : null}
       </div>
-      {crm.lead_pipeline ? <LeadPipeline stages={crm.lead_pipeline} /> : null}
     </section>
   );
 }
 
-/** أين يتكدس العمل في المسار — المراحل الفارغة تبقى ظاهرة كي يُقرأ الشكل كاملًا */
+const STAGE_SHADES = [
+  'bg-primary',
+  'bg-primary/75',
+  'bg-primary/55',
+  'bg-primary/40',
+  'bg-primary/25',
+];
+
+/**
+ * أين يتكدّس العمل في المسار: شريط واحد مقسوم بحجم كل مرحلة. المراحل
+ * الفارغة تُذكر في سطر واحد بدل سبع خانات أغلبها صفر.
+ */
 function LeadPipeline({ stages }: { stages: NonNullable<CrmBlock['lead_pipeline']> }) {
   const total = stages.reduce((sum, stage) => sum + stage.count, 0);
+  const filled = stages.filter((stage) => stage.count > 0);
   return (
-    <div className="mt-4 rounded-xl border border-border bg-surface p-5 shadow-subtle">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <h3 className="text-sm font-semibold">
+    <section className="rounded-xl border border-border bg-surface p-5">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h2 className="text-sm font-semibold">
           مسار العملاء المحتملين — <span className="num">{total}</span> مفتوح
-        </h3>
+        </h2>
         <Link href="/dashboard/crm/leads" className="text-xs text-primary hover:underline">
-          لوحة العملاء المحتملين
+          اللوحة
         </Link>
       </div>
-      <ol className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-4 lg:grid-cols-7">
-        {stages.map((stage) => (
-          <li key={stage.status} className="flex flex-col gap-1 bg-surface p-3">
-            <span className="text-xs text-muted">{stage.label}</span>
-            <span className={cn('num text-h3 font-semibold', !stage.count && 'text-muted')}>
-              {stage.count}
-            </span>
-          </li>
-        ))}
-      </ol>
-    </div>
+      {total ? (
+        <>
+          <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
+            {filled.map((stage, index) => (
+              <div
+                key={stage.status}
+                className={STAGE_SHADES[Math.min(index, STAGE_SHADES.length - 1)]}
+                style={{ flexGrow: stage.count }}
+              />
+            ))}
+          </div>
+          <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+            {filled.map((stage, index) => (
+              <li key={stage.status} className="flex items-center gap-1.5">
+                <span
+                  className={cn(
+                    'size-2 rounded-full',
+                    STAGE_SHADES[Math.min(index, STAGE_SHADES.length - 1)],
+                  )}
+                  aria-hidden="true"
+                />
+                <span className="text-muted">{stage.label}</span>
+                <span className="num font-medium">{stage.count}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <p className="text-sm text-muted">لا عملاء محتملين مفتوحين الآن.</p>
+      )}
+    </section>
   );
 }
 
@@ -442,7 +558,7 @@ function MyPostsSection({ posts }: { posts: MyPostsBlock }) {
           href="/dashboard/blog/posts?status=published"
         />
       </div>
-      <div className="rounded-xl border border-border bg-surface p-5 shadow-subtle">
+      <div className="rounded-xl border border-border bg-surface p-5">
         <h3 className="mb-3 text-sm font-semibold">آخر ما عملت عليه</h3>
         {posts.recent.length ? (
           <ul className="flex flex-col divide-y divide-border">
@@ -541,7 +657,7 @@ function MarketingSection({
         ) : null}
       </div>
       {marketing ? (
-        <div className="rounded-xl border border-border bg-surface p-5 shadow-subtle">
+        <div className="rounded-xl border border-border bg-surface p-5">
           <h3 className="mb-3 text-sm font-semibold">آخر حملة مُرسلة</h3>
           {last ? (
             <div className="flex flex-wrap items-center justify-between gap-4">
@@ -713,40 +829,31 @@ export default function DashboardHomePage() {
   }
 
   const intro = ROLE_INTRO[data.role] ?? ROLE_INTRO.super_admin;
+  const inbox = buildInbox(data);
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'صباح الخير' : 'مساء الخير';
 
   return (
-    <div>
-      <header className="mb-6">
-        <h1 className="text-h2 font-semibold">
-          {user?.full_name ? `مرحبًا، ${user.full_name}` : 'نظرة عامة'}
-        </h1>
-        <p className="mt-1 text-sm text-muted">
-          {data.role_display ? <Badge className="me-2">{data.role_display}</Badge> : null}
-          {intro}
-        </p>
+    <div className="mx-auto max-w-6xl">
+      <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-h2 font-semibold">
+            {user?.full_name ? `${greeting}، ${user.full_name}` : greeting}
+          </h1>
+          <p className="mt-1 text-sm text-muted">
+            {inbox.length
+              ? inbox.length === 1
+                ? 'أمر واحد يحتاجك اليوم.'
+                : `${inbox.length} أمور تحتاجك اليوم.`
+              : intro}
+          </p>
+        </div>
+        {data.role_display ? <Badge>{data.role_display}</Badge> : null}
       </header>
 
-      {data.crm ? <CrmSection crm={data.crm} /> : null}
+      <TodayInbox items={inbox} />
 
-      {data.community && (data.community.pending_comments || data.community.reported_comments) ? (
-        <section aria-label="المجتمع" className="mb-8">
-          <SectionTitle>المجتمع</SectionTitle>
-          <div className={GRID}>
-            <ActivityCard
-              label="تعليقات بانتظار الإشراف"
-              value={data.community.pending_comments}
-              delta={
-                data.community.reported_comments
-                  ? `مبلّغ عنها: ${data.community.reported_comments}`
-                  : 'بانتظار مراجعتك'
-              }
-              tone={data.community.reported_comments ? 'danger' : 'warning'}
-              icon={MessageSquare}
-              href="/dashboard/community/comments"
-            />
-          </div>
-        </section>
-      ) : null}
+      {data.crm ? <CrmSection crm={data.crm} /> : null}
 
       {data.my_posts ? <MyPostsSection posts={data.my_posts} /> : null}
 

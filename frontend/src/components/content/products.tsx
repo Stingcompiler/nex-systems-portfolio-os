@@ -1,4 +1,4 @@
-import { ArrowRight, Check } from 'lucide-react';
+import { ArrowRight, Check, ExternalLink } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 
 import { CoverImage } from '@/components/content/media';
@@ -6,6 +6,12 @@ import { buttonClass } from '@/components/ui/button-styles';
 import { Badge, Card } from '@/components/ui/misc';
 import type { ProjectListItem } from '@/lib/api/types';
 import { Link } from '@/lib/i18n/navigation';
+
+/** رابط النظام الحي إن كان آمنًا: http(s) وحده، لا javascript: ولا مسار نسبي. */
+export function liveUrl(product: ProjectListItem): string | null {
+  const url = product.live_url?.trim();
+  return url && /^https?:\/\//i.test(url) ? url : null;
+}
 
 /** سطر الملكية تحت المنتج: منتجنا، أو مشروع عميل نقدّمه منتجًا (باسمه إن أذن). */
 export async function ProductOrigin({ product }: { product: ProjectListItem }) {
@@ -31,6 +37,7 @@ export async function ProductCard({
 }) {
   const t = await getTranslations('products');
   const href = `/products/${product.slug}`;
+  const live = liveUrl(product);
 
   return (
     <Card className="flex h-full flex-col overflow-hidden p-0">
@@ -59,7 +66,7 @@ export async function ProductCard({
         </p>
         <p className="mb-6 line-clamp-3 text-base text-muted">{product.summary}</p>
 
-        <div className="mt-auto flex flex-wrap gap-2">
+        <div className="mt-auto flex flex-wrap items-center gap-2">
           <Link href={href} className={buttonClass('primary', 'sm')}>
             {t('viewProduct')}
             <ArrowRight className="size-4 flip-rtl" aria-hidden="true" />
@@ -67,6 +74,18 @@ export async function ProductCard({
           <Link href={`${href}#demo`} className={buttonClass('secondary', 'sm')}>
             {t('requestDemo')}
           </Link>
+          {live ? (
+            <a
+              href={live}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center gap-1.5 px-1 text-sm font-medium text-primary hover:underline"
+            >
+              {t('visitLive')}
+              <ExternalLink className="size-3.5" aria-hidden="true" />
+              <span className="sr-only">({t('opensNewTab')})</span>
+            </a>
+          ) : null}
         </div>
       </div>
     </Card>

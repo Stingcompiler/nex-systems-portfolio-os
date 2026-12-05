@@ -29,6 +29,7 @@ import {
   getTestimonials,
 } from '@/lib/api/queries';
 import type { PageSection } from '@/lib/api/types';
+import { focusOnly } from '@/lib/constants/focus';
 import type { Locale } from '@/lib/i18n/routing';
 import { organizationJsonLd, professionalServiceJsonLd, websiteJsonLd } from '@/lib/seo/json-ld';
 
@@ -68,11 +69,7 @@ function fallbackSections(): PageSection[] {
   }));
 }
 
-export default async function HomePage({
-  params,
-}: {
-  params: Promise<{ locale: string }>;
-}) {
+export default async function HomePage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale: rawLocale } = await params;
   setRequestLocale(rawLocale);
   const locale = rawLocale as Locale;
@@ -93,7 +90,7 @@ export default async function HomePage({
     getSiteSettings(locale),
     getSections(locale, 'home'),
     getServices(locale, { page_size: 6 }),
-    getSolutions(locale, { page_size: 6 }),
+    getSolutions(locale, { page_size: 50 }),
     getFeaturedProjects(locale),
     getProjects(locale, { is_product: true, page_size: 24 }),
     getProcessSteps(locale),
@@ -106,8 +103,10 @@ export default async function HomePage({
   const sections = loadedSections.length ? loadedSections : fallbackSections();
   // المنتجات لها قسمها: «مشاريع مختارة» لا يكرر منتجنا ما دام قسم المنتجات ظاهرًا.
   // مشروع العميل الذي نقدّمه منتجًا يبقى في الاثنين — هو عمل لعميل ومنتج معًا
+  // الرئيسية للتركيز: التعليمية ثم التجارية — البقية في صفحة المنتجات
+  const focusProducts = focusOnly(products.results);
   const productsShown =
-    products.results.length > 0 &&
+    focusProducts.length > 0 &&
     sections.some((section) => section.key === 'products' && section.is_visible);
   const workProjects = productsShown
     ? projects.filter((project) => project.offering !== 'product')
@@ -153,18 +152,18 @@ export default async function HomePage({
         );
       case 'solutions':
         return (
-          <SectorsSection section={section} solutions={solutions.results} locale={locale} />
+          <SectorsSection
+            section={section}
+            solutions={focusOnly(solutions.results)}
+            locale={locale}
+          />
         );
       case 'products':
-        return (
-          <ProductsSection section={section} products={products.results} locale={locale} />
-        );
+        return <ProductsSection section={section} products={focusProducts} locale={locale} />;
       case 'projects':
         return <ProjectsSection section={section} projects={workProjects} locale={locale} />;
       case 'process':
-        return (
-          <ProcessSection section={section} steps={processSteps} locale={locale} />
-        );
+        return <ProcessSection section={section} steps={processSteps} locale={locale} />;
       case 'technologies':
         return (
           <TechnologiesSection

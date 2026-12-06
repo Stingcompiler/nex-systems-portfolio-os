@@ -4,6 +4,7 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { ServiceListView } from '@/components/pages/service-views';
 import { JsonLd } from '@/components/ui/misc';
 import { getSeoSettings, getSiteSettings, getSolutions } from '@/lib/api/queries';
+import { byFocus } from '@/lib/constants/focus';
 import type { Locale } from '@/lib/i18n/routing';
 import { breadcrumbJsonLd } from '@/lib/seo/json-ld';
 import { buildMetadata } from '@/lib/seo/metadata';
@@ -30,11 +31,7 @@ export async function generateMetadata({
   });
 }
 
-export default async function SolutionsPage({
-  params,
-}: {
-  params: Promise<{ locale: string }>;
-}) {
+export default async function SolutionsPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale: rawLocale } = await params;
   setRequestLocale(rawLocale);
   const locale = rawLocale as Locale;
@@ -57,7 +54,7 @@ export default async function SolutionsPage({
         )}
       />
       <ServiceListView
-        items={solutions.results}
+        items={byFocus(solutions.results)}
         kind="solutions"
         title={t('title')}
         description={t('description')}

@@ -12,6 +12,7 @@ import { ButtonLink } from '@/components/ui/button';
 import { WhatsAppIcon } from '@/components/ui/whatsapp-icon';
 import { Container } from '@/components/ui/container';
 import { getSolutions } from '@/lib/api/queries';
+import { focusOnly } from '@/lib/constants/focus';
 import type { SiteSettings } from '@/lib/api/types';
 import type { Locale } from '@/lib/i18n/routing';
 import { cn } from '@/lib/utils/cn';
@@ -24,13 +25,16 @@ export async function Header({ settings }: { settings: SiteSettings | null }) {
   const locale = (await getLocale()) as Locale;
   const [t, solutions] = await Promise.all([
     getTranslations('nav'),
-    getSolutions(locale, { page_size: 6 }),
+    getSolutions(locale, { page_size: 50 }),
   ]);
-  const sectors = solutions.results.map((solution) => ({
-    slug: solution.slug,
-    sector: solution.sector,
-    label: solution.title,
-  }));
+  // قطاعات التركيز وحدها وبترتيبه: التعليم، ثم الصيدليات والمتاجر والمنظمات
+  const sectors = focusOnly(solutions.results)
+    .slice(0, 6)
+    .map((solution) => ({
+      slug: solution.slug,
+      sector: solution.sector,
+      label: solution.title,
+    }));
   const whatsapp = settings?.whatsapp
     ? whatsappLink(settings.whatsapp, settings.whatsapp_default_message)
     : '';

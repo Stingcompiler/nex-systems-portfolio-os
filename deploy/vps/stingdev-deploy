@@ -13,7 +13,7 @@ if ! [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
   exit 2
 fi
 
-cd /srv/apps/stingdev/deploy/vps
+cd /srv/apps/stingdev-live/deploy/vps
 export IMAGE_TAG="sha-$SHA"
 
 echo "deploying $IMAGE_TAG"
@@ -22,7 +22,7 @@ sudo --preserve-env=IMAGE_TAG docker compose up -d --remove-orphans app worker
 
 # النسخة التالية تقلع بالصحة نفسها التي يفحصها compose — ننتظرها ونفشل إن لم تصح
 for _ in $(seq 1 36); do
-  status="$(sudo docker inspect -f '{{.State.Health.Status}}' stingdev-app-1 2>/dev/null || echo missing)"
+  status="$(sudo docker inspect -f '{{.State.Health.Status}}' stingdev-live-app-1 2>/dev/null || echo missing)"
   [ "$status" = healthy ] && break
   sleep 5
 done

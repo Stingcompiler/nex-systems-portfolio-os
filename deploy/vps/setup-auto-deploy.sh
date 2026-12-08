@@ -12,7 +12,7 @@
 set -euo pipefail
 
 ADMIN_KEY="${1:?usage: setup-auto-deploy.sh <your admin ssh key>}"
-HOST=57.129.162.57
+HOST=vps-efc92bd3.vps.ovh.ca
 REPO=Stingcompiler/nex-systems-portfolio-os
 cd "$(git rev-parse --show-toplevel)"
 

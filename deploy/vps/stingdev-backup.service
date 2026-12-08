@@ -5,4 +5,6 @@ After=docker.service
 
 [Service]
 Type=oneshot
-ExecStart=/srv/apps/stingdev/deploy/vps/backup.sh
+Environment=APP_DIR=/srv/apps/stingdev-live/deploy/vps
+UMask=0077
+ExecStart=/srv/apps/stingdev-live/deploy/vps/backup.sh

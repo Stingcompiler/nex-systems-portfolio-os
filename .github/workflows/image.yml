@@ -68,7 +68,7 @@ jobs:
           install -m 700 -d ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          ssh -i ~/.ssh/deploy -o BatchMode=yes ubuntu@57.129.162.57 "${{ github.sha }}"
+          ssh -i ~/.ssh/deploy -o BatchMode=yes ubuntu@vps-efc92bd3.vps.ovh.ca "${{ github.sha }}"
 
       - name: Check the live site
         run: |

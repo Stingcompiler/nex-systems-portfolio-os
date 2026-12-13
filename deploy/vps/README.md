@@ -78,6 +78,27 @@ sudo systemctl start stingdev-backup.service && ls -lh /srv/backups/stingdev
 4. وجّه سجلَّي A لـ stingdev.pro وwww إلى `57.129.162.57`.
 5. بعد يومين بلا مشاكل: أوقف خدمة Render وCron Job الخاص بها.
 
+## إضافة نطاق آخر (stingsystems.sd)
+
+الموقع نفسه يُقدَّم على stingdev.pro وstingsystems.sd بلا تحويل بينهما.
+الروابط الأساسية (canonical) وخريطة الموقع والبريد تبقى على `FRONTEND_URL`
+و`NEXT_PUBLIC_SITE_URL` أي stingdev.pro، فلا يُحسب المحتوى مكررًا.
+
+1. عند مسجّل النطاق (isoc.sd): اضبط خوادم الأسماء، ثم سجلَّي A لـ
+   `stingsystems.sd` و`www.stingsystems.sd` إلى عنوان الخادم نفسه الذي يشير
+   إليه stingdev.pro (`dig +short stingdev.pro`). انتظر حتى يجيب
+   `dig +short stingsystems.sd @1.1.1.1` بذلك العنوان.
+2. أضف `stingsystems.sd, www.stingsystems.sd` إلى سطر النطاق في
+   `/etc/caddy/sites/stingdev.caddy` (انظر `stingdev.caddy` هنا)، ثم
+   `sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy`.
+   Caddy يصدر الشهادة آليًا خلال ثوانٍ.
+3. أضف النطاقين إلى `ALLOWED_HOSTS` و`CSRF_TRUSTED_ORIGINS` في `.env` (انظر
+   `.env.example`) ثم `sudo docker compose up -d`. لا تغيّر `COOKIE_DOMAIN`.
+4. تحقّق: `curl -sI https://stingsystems.sd/ar` يرجع 200، وسجّل الدخول للوحة
+   على stingsystems.sd واحفظ تعديلًا صغيرًا (بدون الخطوة 3 يفشل الحفظ بـ 403).
+5. بعد أن يعمل: أضف `https://stingsystems.sd/ar` وstingsystems.sd إلى
+   `.github/workflows/uptime.yml` ليُراقَب ومراقبة الشهادة.
+
 ## التحديثات
 
 **آليًا:** كل دمج في main → GitHub يبني الصورة `sha-<commit>` → يتصل بالخادم

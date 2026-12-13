@@ -222,14 +222,15 @@ export default function HomeSectionsPage() {
                 </p>
               </div>
 
-              {/* أزرار الأسهم بديل يعمل بلوحة المفاتيح، فالسحب وحده غير متاح للجميع */}
-              <div className="flex items-center gap-1">
+              {/* أزرار الأسهم بديل يعمل بلوحة المفاتيح، فالسحب وحده غير متاح للجميع.
+                  مساحة النقر 44px (accessibility.min_touch_target) والأيقونة بحجمها */}
+              <div className="flex shrink-0 items-center gap-1">
                 <button
                   type="button"
                   onClick={() => move(index, index - 1)}
                   disabled={index === 0}
                   aria-label={`تحريك ${SECTION_LABELS[section.key] ?? section.key} لأعلى`}
-                  className="rounded p-2 text-muted hover:bg-surface-hover disabled:opacity-30"
+                  className="inline-flex size-11 items-center justify-center rounded text-muted hover:bg-surface-hover disabled:opacity-30"
                 >
                   ↑
                 </button>
@@ -238,7 +239,7 @@ export default function HomeSectionsPage() {
                   onClick={() => move(index, index + 1)}
                   disabled={index === order.length - 1}
                   aria-label={`تحريك ${SECTION_LABELS[section.key] ?? section.key} لأسفل`}
-                  className="rounded p-2 text-muted hover:bg-surface-hover disabled:opacity-30"
+                  className="inline-flex size-11 items-center justify-center rounded text-muted hover:bg-surface-hover disabled:opacity-30"
                 >
                   ↓
                 </button>
@@ -247,7 +248,7 @@ export default function HomeSectionsPage() {
                   onClick={() => toggleVisible.mutate(section)}
                   aria-label={section.is_visible ? 'إخفاء القسم' : 'إظهار القسم'}
                   title={section.is_visible ? 'إخفاء' : 'إظهار'}
-                  className="rounded p-2 text-muted hover:bg-surface-hover hover:text-foreground"
+                  className="inline-flex size-11 items-center justify-center rounded text-muted hover:bg-surface-hover hover:text-foreground"
                 >
                   {section.is_visible ? (
                     <Eye className="size-4" aria-hidden="true" />
@@ -258,7 +259,7 @@ export default function HomeSectionsPage() {
                 <button
                   type="button"
                   onClick={() => setEditingId(section.id)}
-                  className="rounded border border-border px-3 py-2 text-xs hover:bg-surface-hover"
+                  className="inline-flex min-h-11 shrink-0 items-center rounded border border-border px-3 text-xs hover:bg-surface-hover"
                 >
                   تحرير النص
                 </button>
@@ -292,7 +293,7 @@ export default function HomeSectionsPage() {
                     </div>
                     <a
                       href={info.href}
-                      className="rounded border border-border px-3 py-2 text-xs hover:bg-surface-hover"
+                      className="inline-flex min-h-11 shrink-0 items-center rounded border border-border px-3 text-xs hover:bg-surface-hover"
                     >
                       {info.action}
                     </a>

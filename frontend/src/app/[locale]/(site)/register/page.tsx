@@ -47,7 +47,7 @@ export default async function RegisterPage({
       footer={
         <>
           {t('haveAccount')}{' '}
-          <Link href="/login" className="text-primary hover:underline">
+          <Link href="/login" className="text-primary underline underline-offset-4">
             {t('loginLink')}
           </Link>
         </>

@@ -595,7 +595,7 @@ function MyPostsSection({ posts }: { posts: MyPostsBlock }) {
         ) : (
           <p className="py-6 text-center text-sm text-muted">
             لم تكتب مقالًا بعد.{' '}
-            <Link href="/dashboard/blog/posts" className="text-primary hover:underline">
+            <Link href="/dashboard/blog/posts" className="text-primary underline underline-offset-4">
               ابدأ أول مقال
             </Link>
           </p>

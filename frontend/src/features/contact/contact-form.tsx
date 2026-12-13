@@ -2,15 +2,21 @@
 
 import { LoaderCircle, Send } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
 import { buttonClass } from '@/components/ui/button-styles';
 import { revealOnMount, SuccessBurst } from '@/components/ui/success-burst';
 import { fieldClass } from '@/components/ui/field';
 import { api, toApiError, type ApiErrorPayload } from '@/lib/api/client';
+import { useOnline } from '@/lib/hooks/use-online';
 import { Link } from '@/lib/i18n/navigation';
 import type { Locale } from '@/lib/i18n/routing';
 import { cn } from '@/lib/utils/cn';
+import { describedBy, dropResolvedErrors } from '@/lib/utils/form-errors';
+import { revealFirstInvalid } from '@/lib/utils/reveal-invalid';
+
+type ErrorKey = 'message' | 'contact' | 'email';
+type FieldErrors = Partial<Record<ErrorKey, string>>;
 
 /**
  * نموذج التواصل العام، ويُعاد استخدامه لطلب عرض تجريبي من صفحة منتج:
@@ -47,34 +53,57 @@ export function ContactForm({
     null,
   );
   const [error, setError] = useState<ApiErrorPayload | null>(null);
-  const [errors, setErrors] = useState<Partial<Record<'message' | 'contact' | 'email', string>>>(
-    {},
-  );
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const online = useOnline();
+  const formRef = useRef<HTMLFormElement>(null);
+  const contactErrorId = useId();
+  const offlineId = useId();
+  // حارس متزامن: Enter مرتين قبل أن تتحدّث الحالة لا يرسل طلبين
+  const inFlight = useRef(false);
+  // عدّاد: كل زيادة تطلب إظهار أول خطأ بعد أن يُرسم
+  const [revealRequest, setRevealRequest] = useState(0);
+
+  useEffect(() => {
+    if (revealRequest) revealFirstInvalid(formRef.current);
+  }, [revealRequest]);
+  const revealErrors = () => setRevealRequest((count) => count + 1);
 
   function set(key: keyof typeof form, value: string) {
+    const nextForm = { ...form, [key]: value };
     setForm((current) => ({ ...current, [key]: value }));
-    if (key === 'message') setErrors(({ message: _m, ...rest }) => rest);
-    if (key === 'email' || key === 'phone') setErrors(({ contact: _c, email: _e, ...rest }) => rest);
+    // الخطأ يبقى حتى يُستوفى شرطه ويختفي فور استيفائه (§15.3)
+    const related: ErrorKey[] =
+      key === 'message' ? ['message'] : key === 'email' || key === 'phone' ? ['contact', 'email'] : [];
+    if (related.some((name) => errors[name])) {
+      const stillFailing = validate(nextForm);
+      setErrors((current) => dropResolvedErrors(current, stillFailing, related));
+    }
   }
 
   /** الرسالة يجب أن تكون قابلة للرد: نصّ ووسيلة تواصل — القاعدة نفسها في الخادم. */
-  function validate() {
-    const found: typeof errors = {};
-    if (!form.message.trim()) found.message = t('errors.message');
-    if (!form.email.trim() && !form.phone.trim()) found.contact = t('errors.contact');
-    if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+  function validate(values: typeof form = form) {
+    const found: FieldErrors = {};
+    // ترتيب المفاتيح ترتيب الحقول في الصفحة: التواصل ثم الرسالة
+    if (!values.email.trim() && !values.phone.trim()) found.contact = t('errors.contact');
+    if (values.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) {
       found.email = t('errors.email');
     }
+    if (!values.message.trim()) found.message = t('errors.message');
     return found;
   }
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    if (submitting) return;
+    // يشمل Enter داخل الحقول: بلا اتصال لا يُرسل شيء ولا يُصفّ للإرسال لاحقًا (D-0008)
+    if (inFlight.current || !online) return;
     const found = validate();
     setErrors(found);
-    if (Object.keys(found).length) return;
+    if (Object.keys(found).length) {
+      revealErrors();
+      return;
+    }
 
+    inFlight.current = true;
     setSubmitting(true);
     setError(null);
     try {
@@ -92,7 +121,9 @@ export function ContactForm({
         ...(server.email ? { email: t('errors.email') } : {}),
       });
       setError(payload);
+      revealErrors();
     } finally {
+      inFlight.current = false;
       setSubmitting(false);
     }
   }
@@ -121,19 +152,17 @@ export function ContactForm({
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="rounded-lg border border-border bg-surface p-6">
+    <form ref={formRef} onSubmit={onSubmit} noValidate className="rounded-lg border border-border bg-surface p-6">
       <p className="mb-5 text-sm text-muted">{help ?? t('formHelp')}</p>
 
       {error && !Object.keys(error.errors ?? {}).length ? (
-        <div role="alert" className="mb-4 rounded border border-danger/40 bg-danger-soft p-3 text-sm">
+        <div
+          role="alert"
+          data-form-error
+          className="mb-4 rounded border border-danger/40 bg-danger-soft p-3 text-sm"
+        >
           {t('errors.network')}
         </div>
-      ) : null}
-
-      {errors.contact ? (
-        <p role="alert" className="mb-4 rounded border border-danger/40 bg-danger-soft p-3 text-sm text-danger">
-          {errors.contact}
-        </p>
       ) : null}
 
       <input
@@ -145,6 +174,18 @@ export function ContactForm({
         className="sr-only"
         aria-hidden="true"
       />
+
+      {/* مجموعة واحدة: الخطأ المشترك وحقلاه يظهران معًا عند التمرير إلى الخطأ */}
+      <div data-error-group>
+      {errors.contact ? (
+        <p
+          id={contactErrorId}
+          role="alert"
+          className="mb-4 rounded border border-danger/40 bg-danger-soft p-3 text-sm text-danger"
+        >
+          {errors.contact}
+        </p>
+      ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={t('nameField')} optional={t('optional')}>
@@ -158,7 +199,12 @@ export function ContactForm({
             />
           )}
         </Field>
-        <Field label={t('emailField')} error={errors.email} invalid={Boolean(errors.contact)}>
+        <Field
+          label={t('emailField')}
+          error={errors.email}
+          invalid={Boolean(errors.contact)}
+          describedBy={errors.contact ? contactErrorId : undefined}
+        >
           {(control) => (
             <input
               {...control}
@@ -170,7 +216,11 @@ export function ContactForm({
             />
           )}
         </Field>
-        <Field label={t('phoneField')} invalid={Boolean(errors.contact)}>
+        <Field
+          label={t('phoneField')}
+          invalid={Boolean(errors.contact)}
+          describedBy={errors.contact ? contactErrorId : undefined}
+        >
           {(control) => (
             <input
               {...control}
@@ -196,6 +246,7 @@ export function ContactForm({
           </Field>
         ) : null}
       </div>
+      </div>
 
       <div className="mt-4">
         <Field required label={messageLabel ?? t('messageField')} error={errors.message}>
@@ -214,7 +265,9 @@ export function ContactForm({
 
       <button
         type="submit"
-        disabled={submitting}
+        disabled={submitting || !online}
+        aria-busy={submitting || undefined}
+        aria-describedby={online ? undefined : offlineId}
         className={buttonClass('primary', 'md', 'mt-6')}
       >
         {submitting ? (
@@ -224,6 +277,11 @@ export function ContactForm({
         )}
         {submitLabel ?? t('sendButton')}
       </button>
+      {!online ? (
+        <p id={offlineId} role="status" className="mt-3 text-sm text-pending">
+          {t('offline')}
+        </p>
+      ) : null}
     </form>
   );
 }
@@ -234,6 +292,7 @@ function Field({
   optional,
   error,
   invalid,
+  describedBy: sharedDescription,
   children,
 }: {
   label: string;
@@ -243,6 +302,8 @@ function Field({
   error?: string;
   /** تمييز الحقل دون رسالة خاصة (خطأ مشترك بين البريد والهاتف) */
   invalid?: boolean;
+  /** معرّف رسالة مشتركة تصف هذا الحقل مع غيره */
+  describedBy?: string;
   /** يستلم id وسمات الوصف والخطأ ليضعها على الحقل نفسه */
   children: (control: {
     id: string;
@@ -256,7 +317,7 @@ function Field({
   const errorId = `${id}-error`;
 
   return (
-    <div>
+    <div data-field>
       <label htmlFor={id} className="mb-1.5 block text-sm font-medium">
         {label}
         {required ? <span className="text-danger" aria-hidden="true"> *</span> : null}
@@ -272,7 +333,7 @@ function Field({
           required,
           'aria-required': required || undefined,
           'aria-invalid': error || invalid ? true : undefined,
-          'aria-describedby': error ? errorId : undefined,
+          'aria-describedby': describedBy(sharedDescription, error && errorId),
         })}
       </div>
       {error ? (

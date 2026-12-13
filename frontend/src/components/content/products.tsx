@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 
 import { CoverImage } from '@/components/content/media';
 import { buttonClass } from '@/components/ui/button-styles';
+import { IntentLink } from '@/components/ui/intent-link';
 import { Badge, Card } from '@/components/ui/misc';
 import type { ProjectListItem } from '@/lib/api/types';
 import { Link } from '@/lib/i18n/navigation';
@@ -39,17 +40,18 @@ export async function ProductCard({
   const href = `/products/${product.slug}`;
   const live = liveUrl(product);
 
+  // روابط البطاقة ثانوية في الرئيسية: تُجلب عند القصد لا عند الظهور (intent-link.tsx)
   return (
     <Card className="flex h-full flex-col overflow-hidden p-0">
       {product.cover_image ? (
-        <Link href={href} tabIndex={-1} aria-hidden="true" className="block border-b border-border">
+        <IntentLink href={href} tabIndex={-1} aria-hidden="true" className="block border-b border-border">
           <CoverImage
             media={product.cover_image}
             alt=""
             priority={priority}
             className="rounded-b-none rounded-t-xl"
           />
-        </Link>
+        </IntentLink>
       ) : null}
 
       <div className="flex flex-1 flex-col p-6">
@@ -57,9 +59,9 @@ export async function ProductCard({
           <Badge className="mb-3 self-start">{product.sector_display}</Badge>
         ) : null}
         <h3 className="mb-1 text-h3 font-semibold">
-          <Link href={href} className="hover:text-primary">
+          <IntentLink href={href} className="hover:text-primary">
             {product.title}
-          </Link>
+          </IntentLink>
         </h3>
         <p className="mb-3 text-label text-muted">
           <ProductOrigin product={product} />
@@ -67,13 +69,13 @@ export async function ProductCard({
         <p className="mb-6 line-clamp-3 text-base text-muted">{product.summary}</p>
 
         <div className="mt-auto flex flex-wrap items-center gap-2">
-          <Link href={href} className={buttonClass('primary', 'sm')}>
+          <IntentLink href={href} className={buttonClass('primary', 'sm')}>
             {t('viewProduct')}
             <ArrowRight className="size-4 flip-rtl" aria-hidden="true" />
-          </Link>
-          <Link href={`${href}#demo`} className={buttonClass('secondary', 'sm')}>
+          </IntentLink>
+          <IntentLink href={`${href}#demo`} className={buttonClass('secondary', 'sm')}>
             {t('requestDemo')}
-          </Link>
+          </IntentLink>
           {live ? (
             <a
               href={live}

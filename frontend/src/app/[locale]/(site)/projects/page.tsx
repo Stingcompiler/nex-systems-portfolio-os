@@ -192,10 +192,12 @@ function FilterChip({
       aria-current={active ? 'page' : undefined}
       data-active={active}
       className={cn(
-        // بلا خلفية للنشط: المؤشر المنزلق خلفه هو الخلفية
+        // خلفية النشط هي المؤشر المنزلق خلفه. قبل أن يُقاس المؤشر (HTML الخادم،
+        // جافاسكربت متأخرة أو معطّلة) يحمل الخيار خلفيته، وإلا بقي نصه الأبيض
+        // على خلفية الصفحة الفاتحة
         'relative z-10 inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-medium transition-colors duration-fast',
         active
-          ? 'border-transparent text-primary-foreground'
+          ? 'border-transparent bg-primary text-primary-foreground group-data-[indicator=ready]/indicator:bg-transparent'
           : 'border-border text-muted hover:border-border-strong hover:text-foreground',
       )}
     >

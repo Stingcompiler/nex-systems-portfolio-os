@@ -21,6 +21,10 @@ interface Box {
  *
  * العناصر الأبناء تحتاج `relative z-10` لتعلو المؤشر، ولونها النشط يُكتب
  * كنص فقط (الخلفية للمؤشر).
+ *
+ * قبل القياس (HTML الخادم، أو جافاسكربت معطّلة أو متأخرة) لا مؤشر بعد. عنصر
+ * نشط نصّه لا يُقرأ بلا خلفية المؤشر يحمل خلفيته بنفسه حتى يجهز المؤشر:
+ * `bg-primary group-data-[indicator=ready]/indicator:bg-transparent`.
  */
 export function IndicatorTrack({
   children,
@@ -90,7 +94,11 @@ export function IndicatorTrack({
     : undefined;
 
   return (
-    <div ref={trackRef} className={cn('relative', className)}>
+    <div
+      ref={trackRef}
+      data-indicator={box ? 'ready' : undefined}
+      className={cn('group/indicator relative', className)}
+    >
       {box ? (
         <span
           aria-hidden="true"

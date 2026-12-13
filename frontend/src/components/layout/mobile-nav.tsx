@@ -55,17 +55,46 @@ export function MobileNav({
     }
     setClosing(true);
     closeTimer.current = setTimeout(() => {
+      closeTimer.current = null;
       setOpen(false);
       setClosing(false);
     }, 200);
   };
 
-  // إغلاق فوري عند الانتقال إلى صفحة أخرى — الصفحة الجديدة تدخل بحركتها
-  useEffect(() => {
+  /** إغلاق بلا حركة: يلغي أي إغلاق متحرك معلّق ويزيل الدرج فورًا. */
+  const closeNow = () => {
     if (closeTimer.current) clearTimeout(closeTimer.current);
+    closeTimer.current = null;
     setOpen(false);
     setClosing(false);
+  };
+
+  // إغلاق فوري عند الانتقال إلى صفحة أخرى — الصفحة الجديدة تدخل بحركتها
+  useEffect(() => {
+    closeNow();
   }, [pathname]);
+
+  // عند عرض سطح المكتب يختفي الدرج بـ `lg:hidden` لكنه يبقى مفتوحًا في الحالة:
+  // كان حاصر التركيز يعترض Tab وقفل التمرير باقيًا والصفحة بلا درج مرئي.
+  // يُغلق هنا فورًا، ويُنقل التركيز من عنصر صار مخفيًا إلى أول عنصر ظاهر في الترويسة
+  useEffect(() => {
+    if (!open) return;
+    const desktop = window.matchMedia('(min-width: 1024px)');
+
+    function release() {
+      if (!desktop.matches) return;
+      closeNow();
+      const header = triggerRef.current?.closest('header') ?? document;
+      const visible = Array.from(
+        header.querySelectorAll<HTMLElement>('a[href], button:not([disabled])'),
+      ).find((element) => element.getClientRects().length > 0);
+      visible?.focus();
+    }
+
+    release();
+    desktop.addEventListener('change', release);
+    return () => desktop.removeEventListener('change', release);
+  }, [open]);
 
   // Esc للإغلاق، ومنع تمرير الخلفية، وإعادة التركيز إلى الزر
   useEffect(() => {
@@ -80,7 +109,8 @@ export function MobileNav({
 
       // حصر التركيز داخل الدرج: Tab من آخر عنصر يعود إلى أوله والعكس،
       // فلا يتسرّب التركيز إلى صفحة مغطاة لا يراها المستخدم
-      if (event.key !== 'Tab' || !panelRef.current) return;
+      // أثناء حركة الإغلاق لا حصر: التركيز عاد إلى الزر والدرج في طريقه للزوال
+      if (event.key !== 'Tab' || !panelRef.current || closeTimer.current) return;
       const focusable = Array.from(
         panelRef.current.querySelectorAll<HTMLElement>(
           'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
@@ -141,6 +171,13 @@ export function MobileNav({
         role="dialog"
         aria-modal="true"
         aria-label={t('menu')}
+        // كل رابط في الدرج يغلقه، ومنها رابط الصفحة الحالية: المسار لا يتغير
+        // معه فلا يغلقه مراقب المسار، وكان الدرج يبقى فوق الصفحة التي طُلبت
+        onClick={(event) => {
+          if (!(event.target as Element).closest('a[href]')) return;
+          close();
+          triggerRef.current?.focus();
+        }}
         className={cn(
           'fixed inset-y-0 start-0 z-50 flex w-[min(20rem,85vw)] flex-col',
           'border-e border-border bg-surface shadow-card lg:hidden',
@@ -159,7 +196,7 @@ export function MobileNav({
               triggerRef.current?.focus();
             }}
             aria-label={t('closeMenu')}
-            className="inline-flex size-10 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-hover hover:text-foreground"
+            className="inline-flex size-11 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-hover hover:text-foreground"
           >
             <X className="size-5" aria-hidden="true" />
           </button>

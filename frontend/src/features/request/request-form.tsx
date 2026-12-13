@@ -2,17 +2,31 @@
 
 import { ArrowLeft, ArrowRight, Check, ChevronDown, LoaderCircle, MessageCircle, Pencil } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import { buttonClass } from '@/components/ui/button-styles';
 import { revealOnMount, SuccessBurst } from '@/components/ui/success-burst';
 import { fieldClass } from '@/components/ui/field';
 import { useMember } from '@/contexts/MemberContext';
+import {
+  clearRequestDraft,
+  draftBelongsTo,
+  emptyRequestForm,
+  isRequestFormEmpty,
+  readRequestDraft,
+  requestContextFromSearch,
+  requestDraftStorage,
+  writeRequestDraft,
+  type RequestDraft,
+} from '@/features/request/request-draft';
 import { api, toApiError } from '@/lib/api/client';
+import { useOnline } from '@/lib/hooks/use-online';
 import { Link } from '@/lib/i18n/navigation';
 import type { Locale } from '@/lib/i18n/routing';
 import { cn } from '@/lib/utils/cn';
+import { describedBy, dropResolvedErrors } from '@/lib/utils/form-errors';
 import { whatsappLink } from '@/lib/utils/format';
+import { revealFirstInvalid } from '@/lib/utils/reveal-invalid';
 
 interface Option {
   value: string;
@@ -62,7 +76,8 @@ function useServiceFromUrl(locale: Locale) {
 }
 
 type Step = 1 | 2 | 3;
-type FieldErrors = Partial<Record<'description' | 'contact' | 'email' | 'phone', string>>;
+type ErrorKey = 'description' | 'contact' | 'email' | 'phone';
+type FieldErrors = Partial<Record<ErrorKey, string>>;
 
 /** يطابق MIN_REQUEST_DESCRIPTION في الخادم. */
 const MIN_DESCRIPTION = 10;
@@ -81,7 +96,8 @@ function newSubmissionId() {
  *
  * الطلب يجب أن يكون قابلًا للرد: وصف مختصر ووسيلة تواصل واحدة على الأقل.
  * التحقق نفسه في الخادم؛ هنا يُعرض الخطأ قرب حقله قبل الإرسال. البيانات
- * تبقى في الذاكرة عند الرجوع بين الخطوات وعند فشل الشبكة.
+ * تبقى عند الرجوع بين الخطوات وعند فشل الشبكة، ومسودة في `sessionStorage`
+ * تعيدها بعد تبديل اللغة أو إعادة التحميل (انظر `request-draft.ts`).
  */
 export function RequestForm({
   whatsapp,
@@ -94,7 +110,10 @@ export function RequestForm({
   const tTrack = useTranslations('track');
   const locale = useLocale() as Locale;
   const service = useServiceFromUrl(locale);
-  const { member } = useMember();
+  const { member, loading: memberLoading } = useMember();
+  const online = useOnline();
+  const contactErrorId = useId();
+  const offlineId = useId();
 
   const [step, setStep] = useState<Step>(1);
   const [submitting, setSubmitting] = useState(false);
@@ -102,42 +121,130 @@ export function RequestForm({
   const [formError, setFormError] = useState<string | null>(null);
   const [reference, setReference] = useState<string | null>(null);
   const [trackingToken, setTrackingToken] = useState<string | null>(null);
-  const [submissionId] = useState(newSubmissionId);
+  const [submissionId, setSubmissionId] = useState(newSubmissionId);
   // حارس متزامن: الحالة لا تتحدّث قبل النقرة الثانية السريعة
   const inFlight = useRef(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  // عدّاد: كل زيادة تطلب إظهار أول خطأ بعد أن يُرسم
+  const [revealRequest, setRevealRequest] = useState(0);
+  const [confirmingReset, setConfirmingReset] = useState(false);
 
-  const [form, setForm] = useState({
-    project_type: '',
-    sector: '',
-    description: '',
-    budget_range: '',
-    timeline: '',
-    requirements: {
-      marketing_site: false,
-      dashboard: false,
-      members: false,
-      blog: false,
-      store: false,
-      pwa: false,
-    } as Record<string, boolean>,
-    name: '',
-    email: '',
-    phone: '',
-    company: '',
-    website: '', // honeypot
-  });
+  const [form, setForm] = useState(() => ({
+    ...emptyRequestForm(),
+    website: '', // honeypot — لا يدخل المسودة
+  }));
+
+  // ------------------------------------------------------------- المسودة
+  // سياق الطلب (الخدمة في الرابط) يُقرأ مرة عند التركيب؛ مسودة خدمة أخرى لا تُعاد
+  const contextRef = useRef('');
+  // مسودة كتبها عضو تنتظر التأكد من أن الجلسة الحالية جلسته
+  const pendingDraft = useRef<RequestDraft | null>(null);
+  // لا كتابة قبل حسم الاستعادة، وإلا مسح النموذج الفارغ مسودة لم تُقرأ بعد
+  const [draftReady, setDraftReady] = useState(false);
+  // هل المسودة المخزَّنة مسودة هذا النموذج؟ نموذج فارغ لا يمسح مسودة طلب آخر
+  // (خدمة أخرى) لمجرد أن الزائر مرّ بالصفحة
+  const ownsDraft = useRef(false);
+  const owner = member?.id ?? null;
+  const knownOwner = useRef<number | null | undefined>(undefined);
+
+  function applyDraft(draft: RequestDraft) {
+    ownsDraft.current = true;
+    setForm((current) => ({ ...current, ...draft.form }));
+    if (draft.submissionId) setSubmissionId(draft.submissionId);
+    // خطوة متقدمة بلا وصف صالح (مسودة عُدّلت خارج النموذج): العودة إلى الأولى
+    const describable = draft.form.description.trim().length >= MIN_DESCRIPTION;
+    setStep(describable ? draft.step : 1);
+  }
+
+  // قبل أول رسم: الزائر العائد من تبديل اللغة لا يرى نموذجًا فارغًا ثم ممتلئًا
+  useLayoutEffect(() => {
+    contextRef.current = requestContextFromSearch(window.location.search);
+    const draft = readRequestDraft(requestDraftStorage(), { context: contextRef.current });
+    if (!draft) {
+      setDraftReady(true);
+    } else if (draft.owner === null) {
+      applyDraft(draft);
+      setDraftReady(true);
+    } else {
+      pendingDraft.current = draft;
+    }
+    // مرة واحدة عند التركيب
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // تغيّر الحساب: مسودة عضو لا تظهر لغيره ولا بعد خروجه (جهاز مشترك)
+  useEffect(() => {
+    if (memberLoading) return;
+    const previous = knownOwner.current;
+    knownOwner.current = owner;
+
+    if (previous === undefined) {
+      const draft = pendingDraft.current;
+      pendingDraft.current = null;
+      if (draft) {
+        if (draftBelongsTo(draft.owner, owner)) applyDraft(draft);
+        else clearRequestDraft(requestDraftStorage());
+      }
+      setDraftReady(true);
+      return;
+    }
+    if (previous !== owner && previous !== null) resetForm();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [memberLoading, owner]);
 
   // العضو المسجّل لا يعيد كتابة اسمه وبريده؛ والبريد نفسه هو ما يربط
   // الطلب بصفحة «طلباتي» في حسابه
   useEffect(() => {
-    if (!member) return;
+    if (!member || !draftReady) return;
     setForm((current) => ({
       ...current,
       email: current.email || member.email,
       name: current.name || member.full_name,
     }));
-  }, [member]);
+  }, [member, draftReady]);
+
+  const { website: _honeypot, ...draftForm } = form;
+  const prefilled = member ? { name: member.full_name, email: member.email } : {};
+  const pristine = isRequestFormEmpty(draftForm, prefilled);
+
+  useEffect(() => {
+    if (!draftReady || memberLoading || reference) return;
+    const storage = requestDraftStorage();
+    if (pristine && step === 1) {
+      if (ownsDraft.current) clearRequestDraft(storage);
+      ownsDraft.current = false;
+      return;
+    }
+    ownsDraft.current = true;
+    writeRequestDraft(storage, {
+      form: draftForm,
+      step,
+      context: contextRef.current,
+      owner,
+      submissionId,
+      savedAt: Date.now(),
+    });
+    // draftForm مشتق من form
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form, step, draftReady, memberLoading, owner, submissionId, reference, pristine]);
+
+  /** بداية جديدة: لا قيم قديمة في طلب جديد، ومعرّف إرسال جديد. */
+  function resetForm() {
+    clearRequestDraft(requestDraftStorage());
+    setForm({ ...emptyRequestForm(), website: '' });
+    setErrors({});
+    setFormError(null);
+    setConfirmingReset(false);
+    setSubmissionId(newSubmissionId());
+    setStep(1);
+  }
+
+  // بعد رسم الأخطاء: التركيز على أول حقل خاطئ وإظهاره تحت الترويسة
+  useEffect(() => {
+    if (revealRequest) revealFirstInvalid(rootRef.current);
+  }, [revealRequest]);
+  const revealErrors = () => setRevealRequest((count) => count + 1);
 
   const projectTypes: Option[] = [
     'website', 'mobile', 'desktop', 'system', 'existing', 'api', 'hosting', 'consulting', UNSURE,
@@ -162,13 +269,18 @@ export function RequestForm({
   );
 
   function set<K extends keyof typeof form>(key: K, value: (typeof form)[K]) {
+    const nextForm = { ...form, [key]: value };
     setForm((current) => ({ ...current, [key]: value }));
-    // الخطأ يختفي حين يبدأ الزائر تصحيحه
-    if (key === 'description' && errors.description) {
-      setErrors(({ description: _omit, ...rest }) => rest);
-    }
-    if ((key === 'email' || key === 'phone') && (errors.contact || errors[key])) {
-      setErrors(({ contact: _c, [key]: _f, ...rest }) => rest);
+    // الخطأ يبقى حتى يُستوفى شرطه ويختفي فور استيفائه (§15.3)
+    const related: ErrorKey[] =
+      key === 'description'
+        ? ['description']
+        : key === 'email' || key === 'phone'
+          ? ['contact', key]
+          : [];
+    if (related.some((name) => errors[name])) {
+      const stillFailing = { ...validateIdea(nextForm), ...validateContact(nextForm) };
+      setErrors((current) => dropResolvedErrors(current, stillFailing, related));
     }
   }
 
@@ -179,16 +291,16 @@ export function RequestForm({
     requestAnimationFrame(() => headingRef.current?.focus());
   }
 
-  function validateIdea(): FieldErrors {
-    return form.description.trim().length < MIN_DESCRIPTION
+  function validateIdea(values: typeof form = form): FieldErrors {
+    return values.description.trim().length < MIN_DESCRIPTION
       ? { description: t('errors.description') }
       : {};
   }
 
-  function validateContact(): FieldErrors {
+  function validateContact(values: typeof form = form): FieldErrors {
     const found: FieldErrors = {};
-    const email = form.email.trim();
-    const phone = form.phone.trim();
+    const email = values.email.trim();
+    const phone = values.phone.trim();
     if (!email && !phone) found.contact = t('errors.contact');
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) found.email = t('errors.email');
     if (phone && phone.replace(/\D/g, '').length < 7) found.phone = t('errors.phone');
@@ -199,23 +311,34 @@ export function RequestForm({
     if (step === 1) {
       const found = validateIdea();
       setErrors(found);
-      if (Object.keys(found).length) return;
+      if (Object.keys(found).length) {
+        revealErrors();
+        return;
+      }
     }
     goTo((step + 1) as Step);
   }
 
+  /** يعرض الخطوة التي فيها الخطأ ثم يركّز حقله — لا عنوان الخطوة. */
+  function showErrors(found: FieldErrors, onStep: Step) {
+    setErrors(found);
+    setFormError(null);
+    setStep(onStep);
+    revealErrors();
+  }
+
   async function submit() {
-    if (inFlight.current) return;
+    // بلا اتصال لا يُرسل شيء ولا يُصفّ للإرسال لاحقًا (D-0008)؛ الزر معطّل بسبب ظاهر
+    if (inFlight.current || !online) return;
 
     const ideaErrors = validateIdea();
     const contactErrors = validateContact();
     if (Object.keys(ideaErrors).length) {
-      setErrors(ideaErrors);
-      goTo(1);
+      showErrors(ideaErrors, 1);
       return;
     }
     if (Object.keys(contactErrors).length) {
-      setErrors(contactErrors);
+      showErrors(contactErrors, 3);
       return;
     }
 
@@ -240,6 +363,8 @@ export function RequestForm({
       );
       setTrackingToken(data.tracking_token ?? null);
       setReference(data.reference_code);
+      // أُرسل الطلب: لا مسودة تعود في طلب تالٍ
+      clearRequestDraft(requestDraftStorage());
     } catch (caught) {
       const payload = toApiError(caught);
       const server = payload.errors ?? {};
@@ -248,16 +373,18 @@ export function RequestForm({
       if (server.contact) mapped.contact = t('errors.contact');
       if (server.email) mapped.email = t('errors.email');
       if (server.phone) mapped.phone = t('errors.phone');
-      setErrors(mapped);
 
-      if (mapped.description) goTo(1);
-      else if (!Object.keys(mapped).length) {
+      if (Object.keys(mapped).length) {
+        showErrors(mapped, mapped.description ? 1 : 3);
+      } else {
         // فشل شبكة أو خادم: البيانات باقية، والمعرّف نفسه يُرسل عند المحاولة
+        setErrors({});
         setFormError(
           payload.code === 'network_error' || !payload.code || payload.code === 'error'
             ? t('errors.network')
             : payload.detail,
         );
+        revealErrors();
       }
     } finally {
       inFlight.current = false;
@@ -328,7 +455,7 @@ export function RequestForm({
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start xl:grid-cols-[minmax(0,1fr)_22rem]">
-      <div className="rounded-xl border border-border bg-surface p-5 sm:p-8">
+      <div ref={rootRef} className="rounded-xl border border-border bg-surface p-5 sm:p-8">
         {/* مؤشر الخطوات: نص صريح لقارئ الشاشة والهاتف، وتسميات على الشاشات الأوسع */}
         <p className="mb-3 text-sm font-medium text-muted" aria-live="polite">
           {t('stepOf', { step, total: STEPS })}
@@ -497,8 +624,14 @@ export function RequestForm({
 
         {step === 3 ? (
           <StepBody title={t('step3Title')} subtitle={t('step3Help')} headingRef={headingRef}>
+            {/* مجموعة واحدة: الخطأ المشترك وحقلاه يظهران معًا عند التمرير إلى الخطأ */}
+            <div data-error-group className="flex flex-col gap-6">
             {errors.contact ? (
-              <p role="alert" className="rounded-lg border border-danger/40 bg-danger-soft p-3 text-sm text-danger">
+              <p
+                id={contactErrorId}
+                role="alert"
+                className="rounded-lg border border-danger/40 bg-danger-soft p-3 text-sm text-danger"
+              >
                 {errors.contact}
               </p>
             ) : null}
@@ -512,6 +645,7 @@ export function RequestForm({
                 onChange={(value) => set('email', value)}
                 error={errors.email}
                 invalid={Boolean(errors.contact)}
+                describedBy={errors.contact ? contactErrorId : undefined}
               />
               <TextField
                 label={t('phoneLabel')}
@@ -523,6 +657,7 @@ export function RequestForm({
                 onChange={(value) => set('phone', value)}
                 error={errors.phone}
                 invalid={Boolean(errors.contact)}
+                describedBy={errors.contact ? contactErrorId : undefined}
               />
               <TextField
                 label={t('nameLabel')}
@@ -538,6 +673,7 @@ export function RequestForm({
                 value={form.company}
                 onChange={(value) => set('company', value)}
               />
+            </div>
             </div>
 
             {/* المراجعة: كل سطر يعود إلى خطوته للتعديل دون فقد شيء */}
@@ -580,7 +716,11 @@ export function RequestForm({
         ) : null}
 
         {formError ? (
-          <div role="alert" className="mt-6 rounded-lg border border-danger/40 bg-danger-soft p-3 text-sm">
+          <div
+            role="alert"
+            data-form-error
+            className="mt-6 rounded-lg border border-danger/40 bg-danger-soft p-3 text-sm"
+          >
             {formError}
           </div>
         ) : null}
@@ -588,7 +728,10 @@ export function RequestForm({
         {step === STEPS ? (
           <p className="mt-6 text-sm text-muted">
             {t('privacyNote')}{' '}
-            <Link href="/privacy-policy" className="font-medium text-primary hover:underline">
+            <Link
+              href="/privacy-policy"
+              className="font-medium text-primary underline underline-offset-4"
+            >
               {t('privacyLink')}
             </Link>
           </p>
@@ -630,8 +773,9 @@ export function RequestForm({
             ) : (
               <button
                 type="button"
-                disabled={submitting}
+                disabled={submitting || !online}
                 aria-busy={submitting || undefined}
+                aria-describedby={online ? undefined : offlineId}
                 onClick={submit}
                 className={buttonClass('primary')}
               >
@@ -643,6 +787,48 @@ export function RequestForm({
             )}
           </div>
         </div>
+
+        {step === STEPS && !online ? (
+          <p id={offlineId} role="status" className="mt-3 text-end text-sm text-pending">
+            {t('offline')}
+          </p>
+        ) : null}
+
+        {/* بداية جديدة صريحة: المسودة تعود بعد إعادة التحميل، فلا بد من طريقة لمسحها */}
+        {!pristine ? (
+          <div className="mt-4 text-sm">
+            {confirmingReset ? (
+              <div role="group" aria-label={t('startOver')} className="flex flex-wrap items-center gap-2">
+                <p className="text-muted">{t('startOverConfirm')}</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetForm();
+                    requestAnimationFrame(() => headingRef.current?.focus());
+                  }}
+                  className={buttonClass('secondary', 'sm')}
+                >
+                  {t('startOverYes')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmingReset(false)}
+                  className={buttonClass('ghost', 'sm')}
+                >
+                  {t('startOverCancel')}
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmingReset(true)}
+                className="inline-flex min-h-11 items-center text-muted underline underline-offset-4 hover:text-foreground"
+              >
+                {t('startOver')}
+              </button>
+            )}
+          </div>
+        ) : null}
 
         {waLink ? (
           <div className="mt-6 border-t border-border pt-4 text-center">
@@ -859,6 +1045,7 @@ function TextField({
   optional,
   error,
   invalid,
+  describedBy: sharedDescription,
   placeholder,
 }: {
   label: string;
@@ -872,6 +1059,8 @@ function TextField({
   error?: string;
   /** تمييز الحقل دون رسالة خاصة به (الخطأ مشترك بين حقلين) */
   invalid?: boolean;
+  /** معرّف رسالة مشتركة تصف هذا الحقل مع غيره */
+  describedBy?: string;
   /** مثال للصيغة فقط، لا معلومة أساسية */
   placeholder?: string;
 }) {
@@ -880,7 +1069,7 @@ function TextField({
   const hasError = Boolean(error) || Boolean(invalid);
 
   return (
-    <div>
+    <div data-field>
       <label htmlFor={id} className="mb-1.5 block text-sm font-medium">
         {label}
         {optional ? <span className="font-normal text-muted"> ({optional})</span> : null}
@@ -894,7 +1083,7 @@ function TextField({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         aria-invalid={hasError || undefined}
-        aria-describedby={error ? errorId : undefined}
+        aria-describedby={describedBy(sharedDescription, error && errorId)}
         className={fieldClass({ invalid: hasError, className: dir === 'ltr' ? 'text-start' : undefined })}
       />
       {error ? (
@@ -928,7 +1117,7 @@ function TextArea({
   const errorId = `${id}-error`;
 
   return (
-    <div>
+    <div data-field>
       <label htmlFor={id} className="mb-1.5 block text-sm font-medium">
         {label}
         {required ? <span className="text-danger" aria-hidden="true"> *</span> : null}
@@ -947,7 +1136,7 @@ function TextArea({
         required={required}
         aria-required={required || undefined}
         aria-invalid={Boolean(error) || undefined}
-        aria-describedby={[hint ? hintId : '', error ? errorId : ''].filter(Boolean).join(' ') || undefined}
+        aria-describedby={describedBy(hint && hintId, error && errorId)}
         className={fieldClass({ invalid: Boolean(error), multiline: true, className: 'min-h-32' })}
       />
       {error ? (

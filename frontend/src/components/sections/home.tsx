@@ -186,7 +186,7 @@ export async function HeroSection({
                 alt={preview.title}
                 priority
                 natural
-                sizes="(max-width: 1024px) 100vw, 1024px"
+                sizes="(max-width: 1024px) calc(100vw - 2rem), 1024px"
                 className="rounded-none transition-transform duration-slow group-hover/preview:scale-[1.01]"
               />
             </IntentLink>

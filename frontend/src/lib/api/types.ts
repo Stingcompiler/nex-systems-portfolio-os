@@ -10,10 +10,18 @@ export interface Paginated<T> {
   results: T[];
 }
 
+/** نسخة WebP بعرض محدود يولّدها Django للـ srcset. */
+export interface MediaVariant {
+  width: number;
+  url: string;
+}
+
 export interface MediaRef {
   id: number;
   url: string;
   thumbnail_url: string;
+  /** تصاعدية وآخرها `url` نفسه؛ فارغة (أو غائبة من API أقدم) حين لا نسخ. */
+  srcset?: MediaVariant[];
   alt: string;
   width: number | null;
   height: number | null;

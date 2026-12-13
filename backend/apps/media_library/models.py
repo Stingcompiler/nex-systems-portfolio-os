@@ -96,6 +96,10 @@ class MediaFile(TranslatableMixin, TimeStampedModel):
     webp_version = models.FileField(
         "نسخة WebP", upload_to="library/webp/%Y/%m/", null=True, blank=True
     )
+    #: نسخ WebP بعرض محدود لـ srcset: [{"width": 480, "name": "library/webp/…-480w.webp"}]
+    #: مرتبة تصاعديًا. None = لم تُولَّد بعد (يلتقطها process_media)، [] = لا حاجة
+    #: (صورة أصغر من أصغر عرض، أو صيغة لا تُحوَّل).
+    variants = models.JSONField("نسخ بعرض محدود", null=True, blank=True, default=None, editable=False)
 
     title_ar = models.CharField("العنوان (عربي)", max_length=200, blank=True)
     title_en = models.CharField("العنوان (إنجليزي)", max_length=200, blank=True)
@@ -131,3 +135,25 @@ class MediaFile(TranslatableMixin, TimeStampedModel):
         if self.webp_version:
             return self.webp_version.url
         return self.file.url if self.file else ""
+
+    @property
+    def srcset_candidates(self) -> list[dict]:
+        """نسخ العرض المحدود مع روابطها، ثم نسخة WebP الكاملة أكبرَها.
+
+        فارغة حين لا توجد نسخ: الواجهة تعود حينها إلى `url` وحده.
+        """
+        if not self.variants or not self.webp_version or not self.width:
+            return []
+        storage = self.webp_version.storage
+        candidates = [
+            {"width": item["width"], "url": storage.url(item["name"])}
+            for item in self.variants
+            if item.get("width") and item.get("name")
+        ]
+        # الكاملة مقصورة على WEBP_MAX_WIDTH عند التوليد
+        from apps.media_library.tasks import WEBP_MAX_WIDTH
+
+        full_width = min(self.width, WEBP_MAX_WIDTH)
+        if not candidates or candidates[-1]["width"] < full_width:
+            candidates.append({"width": full_width, "url": self.webp_version.url})
+        return candidates

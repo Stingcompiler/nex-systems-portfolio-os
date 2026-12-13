@@ -110,7 +110,6 @@ export default async function ProjectDetailPage({
                 media={project.cover_image}
                 alt={project.title}
                 natural
-                quality={90}
                 priority
                 sizes="(max-width: 1024px) 100vw, 66vw"
                 className="mt-8 rounded-xl border border-border shadow-card"
@@ -218,7 +217,6 @@ export default async function ProjectDetailPage({
                     media={image.image}
                     alt={image.caption || project.title}
                     fit="contain"
-                    quality={90}
                     sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                     className="rounded-xl border border-border"
                   />

@@ -23,17 +23,22 @@ class MediaFileRefSerializer(serializers.ModelSerializer):
 
     url = serializers.SerializerMethodField()
     thumbnail_url = serializers.SerializerMethodField()
+    srcset = serializers.SerializerMethodField()
     alt = TranslatedField()
 
     class Meta:
         model = MediaFile
-        fields = ["id", "url", "thumbnail_url", "alt", "width", "height"]
+        fields = ["id", "url", "thumbnail_url", "srcset", "alt", "width", "height"]
 
     def get_url(self, media: MediaFile) -> str:
         return media.display_url
 
     def get_thumbnail_url(self, media: MediaFile) -> str:
         return media.thumbnail.url if media.thumbnail else media.display_url
+
+    def get_srcset(self, media: MediaFile) -> list[dict]:
+        """[{width, url}] تصاعديًا، آخرها `url` نفسه؛ فارغة حين لا نسخ."""
+        return media.srcset_candidates
 
 
 class CoverThumbMixin(serializers.Serializer):

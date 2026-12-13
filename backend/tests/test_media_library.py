@@ -124,6 +124,108 @@ def test_process_media_command_backfills_unprocessed_images(manager_client, sett
     assert media.width == 120
 
 
+# ------------------------------------------------------- نسخ العرض المحدود
+
+
+def _upload_png(client, name, size):
+    upload = SimpleUploadedFile(name, make_png(size), content_type="image/png")
+    response = client.post(UPLOAD_URL, {"file": upload}, format="multipart")
+    assert response.status_code == 201, response.data
+    return response
+
+
+def test_upload_generates_width_limited_variants_without_upscaling(manager_client):
+    from PIL import Image
+
+    response = _upload_png(manager_client, "wide.png", (1200, 750))
+
+    media = MediaFile.objects.get()
+    assert [item["width"] for item in media.variants] == [480, 720, 1080]
+    for item in media.variants:
+        assert item["name"].endswith(f"-{item['width']}w.webp")
+        with Image.open(media.webp_version.storage.open(item["name"])) as variant:
+            assert variant.format == "WEBP"
+            assert variant.size == (item["width"], round(750 * item["width"] / 1200))
+
+    # المسلسل: العروض تصاعديًا، والأخير نسخة WebP الكاملة نفسها
+    srcset = response.data["srcset"]
+    assert [entry["width"] for entry in srcset] == [480, 720, 1080, 1200]
+    assert srcset[-1]["url"] == response.data["url"]
+    assert all(entry["url"].endswith(".webp") for entry in srcset)
+
+
+def test_small_image_gets_no_variants_and_an_empty_srcset(manager_client):
+    response = _upload_png(manager_client, "small.png", (300, 200))
+
+    assert MediaFile.objects.get().variants == []
+    assert response.data["srcset"] == []
+
+
+def test_svg_has_no_variants(manager_client):
+    svg = b'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>'
+    upload = SimpleUploadedFile("icon.svg", svg, content_type="image/svg+xml")
+    response = manager_client.post(UPLOAD_URL, {"file": upload}, format="multipart")
+
+    assert response.status_code == 201, response.data
+    assert response.data["srcset"] == []
+
+
+def test_reprocessing_replaces_variants_instead_of_piling_them_up(manager_client):
+    from apps.media_library.tasks import process_media_image
+
+    _upload_png(manager_client, "cover.png", (1000, 600))
+    media = MediaFile.objects.get()
+    first = [item["name"] for item in media.variants]
+    storage = media.webp_version.storage
+
+    assert process_media_image(media.pk)
+
+    media.refresh_from_db()
+    current = [item["name"] for item in media.variants]
+    assert [item["width"] for item in media.variants] == [480, 720]
+    assert all(storage.exists(name) for name in current)
+    assert all(storage.exists(name) is (name in current) for name in first), "نسخ قديمة يتيمة"
+
+
+def test_process_media_backfills_only_missing_variants(manager_client):
+    """صور عولجت قبل النسخ: تُضاف لها النسخ دون إعادة كتابة WebP أو المصغّرة."""
+    _upload_png(manager_client, "legacy.png", (900, 500))
+    _upload_png(manager_client, "done.png", (800, 400))
+    legacy = MediaFile.objects.get(original_name="legacy.png")
+    done = MediaFile.objects.get(original_name="done.png")
+    storage = legacy.webp_version.storage
+    for item in legacy.variants:
+        storage.delete(item["name"])
+    MediaFile.objects.filter(pk=legacy.pk).update(variants=None)
+    webp_before, thumb_before = legacy.webp_version.name, legacy.thumbnail.name
+    done_before = done.variants
+
+    call_command("process_media", verbosity=0)
+
+    legacy.refresh_from_db()
+    done.refresh_from_db()
+    assert [item["width"] for item in legacy.variants] == [480, 720]
+    assert all(storage.exists(item["name"]) for item in legacy.variants)
+    assert legacy.webp_version.name == webp_before
+    assert legacy.thumbnail.name == thumb_before
+    assert done.variants == done_before, "ما له نسخ لا يُمَسّ"
+
+    # تكرار الأمر لا يفعل شيئًا
+    updated = legacy.updated_at
+    call_command("process_media", verbosity=0)
+    legacy.refresh_from_db()
+    assert legacy.updated_at == updated
+
+
+def test_process_media_backfill_marks_small_images_as_done(manager_client):
+    _upload_png(manager_client, "tiny.png", (200, 100))
+    MediaFile.objects.update(variants=None)
+
+    call_command("process_media", verbosity=0)
+
+    assert MediaFile.objects.get().variants == []
+
+
 def test_alt_text_follows_the_request_language(manager_client):
     upload = SimpleUploadedFile("x.png", make_png(), content_type="image/png")
     manager_client.post(

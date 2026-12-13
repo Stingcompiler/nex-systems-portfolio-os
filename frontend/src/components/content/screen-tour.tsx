@@ -87,7 +87,6 @@ export function ScreenTour({
           media={current.image}
           alt={current.caption || fallbackTitle}
           natural
-          quality={90}
           sizes="(max-width: 1280px) 100vw, 1200px"
           className="rounded-xl border border-border shadow-card"
         />

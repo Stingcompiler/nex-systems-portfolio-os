@@ -145,7 +145,6 @@ export default async function ProductPage({
               media={product.cover_image}
               alt={product.title}
               natural
-              quality={90}
               priority
               sizes="(max-width: 1280px) 100vw, 1200px"
               className="mx-auto mt-12 max-w-5xl rounded-t-xl border border-b-0 border-border shadow-card"

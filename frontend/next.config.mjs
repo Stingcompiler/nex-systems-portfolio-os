@@ -99,6 +99,8 @@ const nextConfig = {
   // لا تحسين صور في الخادم: Django يولّد WebP عند الرفع (webp_version)
   // ويقدّمه عبر /media، فمعالجة sharp داخل عملية Node كانت تكرارًا يكلّف
   // ذروات ذاكرة بمئة ميغابايت وأكثر في حاوية حدّها 512MB.
+  // الأحجام المتعددة لـ srcset يولّدها Django أيضًا (MediaFile.variants)
+  // ويرسمها CoverImage بـ <img srcset> — لا حاجة إلى محمّل Next.
   images: {
     unoptimized: true,
   },

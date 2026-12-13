@@ -1,6 +1,7 @@
 // قياس النقل لزيارة باردة على الجوال (LANDING §4: ≤ 500KB لشبكة low).
 //
 //   BASE_URL=http://localhost:3011 node scripts/measure-transfer.mjs [/ar /en …]
+//   MEASURE_BLOCK='*/analytics/view/*'  يمنع طلبات بعينها أثناء القياس
 //
 // 390px، بلا تمرير، الذاكرة المؤقتة وعامل الخدمة معطّلان، نحو 3.5 ثانية بعد
 // load. يطبع البايتات المنقولة (encodedDataLength) مع جلب المسارات المسبق
@@ -18,6 +19,10 @@ for (const path of PATHS) {
   const page = await browser.newPage();
   await page.s('Network.setCacheDisabled', { cacheDisabled: true });
   await page.s('Network.setBypassServiceWorker', { bypass: true });
+  // MEASURE_BLOCK=نمط,نمط: طلبات لا تُرسل (مثل عدّاد الزيارات عند القياس على محتوى الإنتاج)
+  if (process.env.MEASURE_BLOCK) {
+    await page.s('Network.setBlockedURLs', { urls: process.env.MEASURE_BLOCK.split(',') });
+  }
   await page.viewport(390, 844);
   await page.media('light', true);
 

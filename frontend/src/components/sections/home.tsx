@@ -329,10 +329,13 @@ export async function ProductsSection({
         sectors={sectors}
         allLabel={tCommon('all')}
         label={t('filterLabel')}
-        cards={products.map((product, position) => ({
+        cards={products.map((product) => ({
           key: product.id,
           sector: product.sector,
-          node: <ProductCard product={product} priority={position < 3} />,
+          // بلا priority: القسم تحت البطل (1400px وأكثر على الجوال)، و priority
+          // يجعل الصور الثلاث تُحمَّل مسبقًا مع الصفحة (~234KB في الإنتاج) قبل أن
+          // يصل إليها الزائر. صورة البطل وحدها ذات أولوية في الرئيسية
+          node: <ProductCard product={product} />,
         }))}
       />
       <ReadyOrCustom />

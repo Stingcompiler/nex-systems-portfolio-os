@@ -62,6 +62,8 @@ INSTALLED_APPS = ["apps.cli"] + DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 # ---------------------------------------------------------------- الوسائط البرمجية
 
 MIDDLEWARE = [
+    # أولًا كي يعمل آخرًا: يحذف جسم ردود HEAD الذي يكتبه gunicorn (انظر الصنف)
+    "apps.core.middleware.HeadBodyRemovalMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",

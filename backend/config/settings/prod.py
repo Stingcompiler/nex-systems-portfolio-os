@@ -32,7 +32,11 @@ STORAGES = {
         "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"
     },
 }
-MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")
+# مباشرة بعد SecurityMiddleware كما توصي WhiteNoise (ليست أول القائمة بعد الآن)
+MIDDLEWARE.insert(
+    MIDDLEWARE.index("django.middleware.security.SecurityMiddleware") + 1,
+    "whitenoise.middleware.WhiteNoiseMiddleware",
+)
 
 # السجلات — ملف دوّار إن وُجد المجلد، وإلا وحدة التحكم فقط
 _log_dir = Path(BASE_DIR / "logs")

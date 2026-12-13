@@ -9,6 +9,8 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
+    "test": "node --test tests/",
+    "check:ui-fixes": "node scripts/check-ui-fixes.mjs",
     "lint:ui": "bash scripts/lint-ui.sh",
     "shots": "node scripts/shots.mjs",
     "check:contrast": "python3 scripts/check_contrast.py",

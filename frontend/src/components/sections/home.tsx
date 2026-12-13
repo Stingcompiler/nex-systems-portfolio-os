@@ -13,7 +13,8 @@ import { ProductCard, ReadyOrCustom } from '@/components/content/products';
 import { CoverImage, TechLogo } from '@/components/content/media';
 import { CardGrid } from '@/components/ui/card-grid';
 import { NewsletterForm } from '@/features/newsletter/newsletter-form';
-import { ButtonLink } from '@/components/ui/button';
+import { ButtonLink, buttonClass } from '@/components/ui/button';
+import { IntentLink } from '@/components/ui/intent-link';
 import { Container } from '@/components/ui/container';
 import { InView } from '@/components/ui/in-view';
 import { WhatsAppIcon } from '@/components/ui/whatsapp-icon';
@@ -141,9 +142,9 @@ export async function HeroSection({
                 {t('ctaWhatsapp')}
               </a>
             ) : (
-              <ButtonLink href="/projects" size="lg" variant="secondary">
+              <IntentLink href="/projects" className={buttonClass('secondary', 'lg')}>
                 {t('ctaSecondary')}
-              </ButtonLink>
+              </IntentLink>
             )}
           </div>
 
@@ -171,7 +172,7 @@ export async function HeroSection({
             className="motion-safe:animate-fade-up mx-auto mt-12 max-w-5xl"
             style={{ animationDelay: `${words.length * 25 + 150}ms` }}
           >
-            <Link
+            <IntentLink
               href={`/projects/${preview.slug}`}
               className="group/preview block overflow-hidden rounded-xl border border-border bg-surface shadow-lg"
             >
@@ -188,7 +189,7 @@ export async function HeroSection({
                 sizes="(max-width: 1024px) 100vw, 1024px"
                 className="rounded-none transition-transform duration-slow group-hover/preview:scale-[1.01]"
               />
-            </Link>
+            </IntentLink>
             <figcaption className="mt-3 text-center text-sm text-muted">
               {t('heroPreviewCaption', { title: preview.title })}
             </figcaption>
@@ -203,13 +204,14 @@ export async function HeroSection({
 async function ViewAll({ href, label }: { href: string; label?: string }) {
   const t = await getTranslations('common');
   return (
-    <Link
+    // رابط ثانوي: يُجلب عند القصد لا عند الظهور
+    <IntentLink
       href={href}
       className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary hover:underline"
     >
       {label ?? t('viewAll')}
       <ArrowRight className="size-4 flip-rtl" aria-hidden="true" />
-    </Link>
+    </IntentLink>
   );
 }
 
@@ -327,10 +329,13 @@ export async function ProductsSection({
         sectors={sectors}
         allLabel={tCommon('all')}
         label={t('filterLabel')}
-        cards={products.map((product, position) => ({
+        cards={products.map((product) => ({
           key: product.id,
           sector: product.sector,
-          node: <ProductCard product={product} priority={position < 3} />,
+          // بلا priority: القسم تحت البطل (1400px وأكثر على الجوال)، و priority
+          // يجعل الصور الثلاث تُحمَّل مسبقًا مع الصفحة (~234KB في الإنتاج) قبل أن
+          // يصل إليها الزائر. صورة البطل وحدها ذات أولوية في الرئيسية
+          node: <ProductCard product={product} />,
         }))}
       />
       <ReadyOrCustom />

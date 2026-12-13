@@ -266,7 +266,8 @@
       "contact": "Add an email address or a phone number so we can reply.",
       "email": "Check the email address.",
       "network": "The message could not be sent. Your text is still on this page; check your connection and try again."
-    }
+    },
+    "offline": "You are offline. Your message stays on this page; send it once you are back online."
   },
   "requestForm": {
     "pageTitle": "Start a project",
@@ -408,6 +409,11 @@
       "phone": "The phone number looks incomplete.",
       "network": "The request could not be sent. Your answers are still on this page; check your connection and try again."
     },
+    "offline": "You are offline. What you entered stays on this page; send the request once you are back online.",
+    "startOver": "Clear what I entered and start over",
+    "startOverConfirm": "Everything you entered in this request will be cleared.",
+    "startOverYes": "Clear and start over",
+    "startOverCancel": "Cancel",
     "trackInAccount": "Track it in your account",
     "skipStep": "Skip this step",
     "phonePlaceholder": "+249 912 345 678",

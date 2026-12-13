@@ -73,7 +73,11 @@ export async function Footer({ settings }: { settings: SiteSettings | null }) {
     ? whatsappLink(settings.whatsapp, settings.whatsapp_default_message)
     : '';
 
-  const linkClass = 'text-muted transition-colors hover:text-foreground';
+  // مساحة لمس 44px على الجوال والأعمدة تبقى مضغوطة على سطح المكتب: الرابط
+  // يكبر والفجوة بين الروابط تصغر بالمقدار نفسه تقريبًا
+  const linkClass =
+    'inline-flex min-h-11 min-w-11 items-center text-muted transition-colors hover:text-foreground lg:min-h-0 lg:min-w-0';
+  const listClass = 'flex flex-col text-sm lg:gap-3';
   const headingClass = 'mb-4 text-sm font-semibold text-foreground';
 
   return (
@@ -118,7 +122,7 @@ export async function Footer({ settings }: { settings: SiteSettings | null }) {
           {/* المنصّة */}
           <nav aria-label={t('platform')}>
             <h2 className={headingClass}>{t('platform')}</h2>
-            <ul className="flex flex-col gap-3 text-sm">
+            <ul className={listClass}>
               {platformLinks.map((item) => (
                 <li key={item.href}>
                   <Link href={item.href} className={linkClass}>
@@ -132,7 +136,7 @@ export async function Footer({ settings }: { settings: SiteSettings | null }) {
           {/* المعرفة */}
           <nav aria-label={t('knowledge')}>
             <h2 className={headingClass}>{t('knowledge')}</h2>
-            <ul className="flex flex-col gap-3 text-sm">
+            <ul className={listClass}>
               {KNOWLEDGE_LINKS.map((item) => (
                 <li key={item.href}>
                   <Link href={item.href} className={linkClass}>
@@ -146,7 +150,7 @@ export async function Footer({ settings }: { settings: SiteSettings | null }) {
           {/* التواصل */}
           <nav aria-label={t('connect')}>
             <h2 className={headingClass}>{t('connect')}</h2>
-            <ul className="flex flex-col gap-3 text-sm">
+            <ul className={listClass}>
               <li>
                 <Link href="/request-quote" className={linkClass}>
                   {tNav('requestQuote')}
@@ -189,7 +193,7 @@ export async function Footer({ settings }: { settings: SiteSettings | null }) {
           </p>
 
           {/* أدوات الزائر العائد: خرجت من الشريط العلوي لأنها لا تخدم العميل الجديد */}
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <div className="flex flex-wrap items-center gap-x-5 lg:gap-y-2">
             <Link href="/login" className={linkClass}>
               {tNav('clientLogin')}
             </Link>

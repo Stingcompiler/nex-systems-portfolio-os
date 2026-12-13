@@ -181,21 +181,23 @@ function DashboardSearch() {
         }}
         placeholder="ابحث عن قسم أو طلب أو عميل…"
         aria-label="بحث في اللوحة: الأقسام والسجلات"
-        className="min-h-11 w-full rounded-lg border border-border bg-surface ps-9 pe-14 text-sm focus-visible:ring-2 focus-visible:ring-ring"
+        className="min-h-11 w-full rounded-lg border border-border bg-surface ps-9 pe-24 text-sm focus-visible:ring-2 focus-visible:ring-ring"
       />
-      {searching ? (
-        <LoaderCircle
-          className="pointer-events-none absolute inset-y-0 end-14 my-auto size-4 animate-spin text-muted"
-          aria-hidden="true"
-        />
-      ) : null}
-      <kbd
+      {/* الحاوية تتموضع باتجاه اللوحة (RTL): `dir="ltr"` على العنصر المتموضع
+          نفسه كان يقلب «النهاية» فيقع الاختصار فوق أيقونة البحث. الاتجاه
+          اللاتيني للنص وحده، والمؤشر الدوّار بجواره في صف واحد فلا يتراكبان */}
+      <span
         aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 end-3 my-auto h-6 rounded border border-border px-1.5 text-xs leading-6 text-muted"
-        dir="ltr"
+        className="pointer-events-none absolute inset-y-0 end-3 flex items-center gap-2"
       >
-        {shortcut}
-      </kbd>
+        {searching ? <LoaderCircle className="size-4 animate-spin text-muted" /> : null}
+        <kbd
+          dir="ltr"
+          className="h-6 whitespace-nowrap rounded border border-border px-1.5 text-xs leading-6 text-muted"
+        >
+          {shortcut}
+        </kbd>
+      </span>
       {expanded ? (
         <div
           id={listId}

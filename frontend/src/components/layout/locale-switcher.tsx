@@ -2,9 +2,9 @@
 
 import { Languages } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useParams } from 'next/navigation';
 import { useTransition } from 'react';
 
+import { localeSwitchHref } from '@/lib/i18n/locale-href';
 import { usePathname, useRouter } from '@/lib/i18n/navigation';
 import type { Locale } from '@/lib/i18n/routing';
 
@@ -16,19 +16,18 @@ export function LocaleSwitcher({ compact = false }: { compact?: boolean }) {
   const t = useTranslations('common');
   const locale = useLocale() as Locale;
   const pathname = usePathname();
-  const params = useParams();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
   const target: Locale = locale === 'ar' ? 'en' : 'ar';
 
   function switchLocale() {
+    // المعاملات والمقطع تُقرأ لحظة النقر من شريط العنوان: مرشّح المشاريع
+    // (`?sector=`) وخدمة الطلب (`?service=`) يبقيان بعد التبديل. القراءة هنا
+    // لا عبر useSearchParams كي لا تُجبَر الترويسة على حدّ Suspense
+    const href = localeSwitchHref(pathname, window.location.search, window.location.hash);
     startTransition(() => {
-      router.replace(
-        // @ts-expect-error المعاملات الديناميكية تُمرَّر كما هي
-        { pathname, params },
-        { locale: target },
-      );
+      router.replace(href, { locale: target });
     });
   }
 

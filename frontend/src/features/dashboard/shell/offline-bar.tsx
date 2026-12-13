@@ -1,7 +1,8 @@
 'use client';
 
 import { WifiOff } from 'lucide-react';
-import { useEffect, useState } from 'react';
+
+import { useOnline } from '@/lib/hooks/use-online';
 
 /**
  * Design Reference §8 (ما يناسب لوحة متصلة — D-0008): شريط هادئ غير حاجب
@@ -9,20 +10,9 @@ import { useEffect, useState } from 'react';
  * فالشريط يقول ذلك صراحة بدل أن يفشل الحفظ بلا تفسير.
  */
 export function OfflineBar() {
-  const [offline, setOffline] = useState(false);
+  const online = useOnline();
 
-  useEffect(() => {
-    const update = () => setOffline(!navigator.onLine);
-    update();
-    window.addEventListener('online', update);
-    window.addEventListener('offline', update);
-    return () => {
-      window.removeEventListener('online', update);
-      window.removeEventListener('offline', update);
-    };
-  }, []);
-
-  if (!offline) return null;
+  if (online) return null;
 
   return (
     <div
@@ -31,8 +21,8 @@ export function OfflineBar() {
     >
       <WifiOff className="size-4 shrink-0" aria-hidden="true" />
       <span>
-        <strong className="font-semibold">بلا اتصال.</strong> جهازك غير متصل الآن؛ يمكنك القراءة، والحفظ
-        يعمل عند عودة الاتصال.
+        <strong className="font-semibold">بلا اتصال.</strong> جهازك غير متصل الآن؛ يمكنك القراءة
+        والتعديل، وتعديلاتك باقية في الصفحة. الحفظ يحتاج الخادم: احفظ عند عودة الاتصال.
       </span>
     </div>
   );

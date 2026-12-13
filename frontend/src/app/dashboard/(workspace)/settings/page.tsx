@@ -9,6 +9,7 @@ import { useToast } from '@/contexts/ToastContext';
 import { ResourceField, type FormValues } from '@/features/dashboard/resource/fields';
 import type { FieldConfig } from '@/features/dashboard/resource/types';
 import { api, toApiError } from '@/lib/api/client';
+import { useOnline } from '@/lib/hooks/use-online';
 import { cn } from '@/lib/utils/cn';
 import { IndicatorTrack } from '@/components/ui/indicator-track';
 
@@ -225,7 +226,12 @@ export default function SettingsPage() {
     );
   }, [errors]);
 
+  const online = useOnline();
+
   const save = useMutation({
+    // لا طابور (D-0008): الوضع الافتراضي يعلّق الطلب بلا اتصال ويرسله وحده
+    // عند عودته. هنا يُرسل فورًا أو يفشل بخطأ ظاهر، والتعديلات باقية للمحاولة
+    networkMode: 'always',
     mutationFn: async () => {
       // المتغيّر وحده: حفظ تبويب لا يعيد كتابة حقول عدّلها شخص آخر في تبويب آخر
       const payloads: Record<'settings' | 'seo', Record<string, unknown>> = {
@@ -343,7 +349,8 @@ export default function SettingsPage() {
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            if (dirty) save.mutate();
+            // يشمل Enter داخل الحقول: بلا اتصال لا حفظ ولا محاولة معلّقة
+            if (dirty && online && !save.isPending) save.mutate();
           }}
           className="max-w-3xl"
         >
@@ -361,6 +368,12 @@ export default function SettingsPage() {
           </div>
 
           <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
+            {/* سبب التعطيل ظاهر بجوار الزر (§8): الشريط العلوي قد يكون خارج الشاشة */}
+            {!online && dirty ? (
+              <p id="settings-offline" role="status" className="basis-full text-end text-sm text-pending">
+                الحفظ يحتاج اتصالًا بالإنترنت. تعديلاتك باقية هنا؛ احفظها عند عودة الاتصال.
+              </p>
+            ) : null}
             <p className="text-sm text-muted" aria-live="polite">
               {dirty ? (
                 <>
@@ -372,7 +385,8 @@ export default function SettingsPage() {
             </p>
             <button
               type="submit"
-              disabled={save.isPending || !dirty}
+              disabled={save.isPending || !dirty || !online}
+              aria-describedby={!online && dirty ? 'settings-offline' : undefined}
               className="inline-flex min-h-11 items-center gap-2 rounded bg-primary px-5 text-sm font-medium text-primary-foreground disabled:opacity-60"
             >
               {save.isPending ? (

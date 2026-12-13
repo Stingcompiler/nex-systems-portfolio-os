@@ -324,7 +324,7 @@ export default function MediaLibraryPage() {
                     )}
                     {item.file_type === 'image' && !item.alt_ar ? (
                       <span
-                        className="absolute end-1.5 top-1.5 inline-flex items-center gap-1 rounded bg-background/90 px-1.5 py-0.5 text-[11px] text-warning"
+                        className="absolute end-1.5 top-1.5 inline-flex items-center gap-1 rounded bg-background/90 px-1.5 py-0.5 text-warning"
                         title="بلا نص بديل"
                       >
                         <ImageOff className="size-3" aria-hidden="true" />

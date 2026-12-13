@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
 
 import { useToast } from '@/contexts/ToastContext';
 import { crmDateTime, REQUEST_STATUSES, requirementLabel } from '@/features/dashboard/crm/shared';
@@ -43,6 +43,12 @@ export default function RequestsPage() {
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState('');
   const [selected, setSelected] = useState<ProjectRequest | null>(null);
+
+  /** زر الخلية الأولى: يفتح الدرج بلوحة المفاتيح دون أن يتكرر الفتح بنقرة الصف. */
+  function openFromCell(event: MouseEvent, request: ProjectRequest) {
+    event.stopPropagation();
+    setSelected(request);
+  }
 
   const { data, isLoading } = useQuery({
     queryKey: ['project-requests', debouncedSearch, statusFilter, page],
@@ -152,14 +158,8 @@ export default function RequestsPage() {
                   >
                     <td className="num px-4 py-3 font-medium">
                       {/* زر في الخلية الأولى: فتح الدرج متاح بلوحة المفاتيح */}
-                      <button
-                        type="button"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          setSelected(request);
-                        }}
-                        className="hover:text-primary hover:underline"
-                      >
+                      {/* `.num` على الزر نفسه: عناصر النماذج لا ترث أرقام الخلية الجدولية */}
+                      <button type="button" onClick={(event) => openFromCell(event, request)} className="num hover:text-primary hover:underline">
                         {request.reference_code}
                       </button>
                     </td>

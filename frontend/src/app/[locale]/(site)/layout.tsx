@@ -1,5 +1,5 @@
 import { getTranslations, setRequestLocale } from 'next-intl/server';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 
 import { Footer } from '@/components/layout/footer';
 import { Header } from '@/components/layout/header';
@@ -49,7 +49,15 @@ export default async function SiteLayout({
         <Header settings={settings} />
 
         <main id="main" className="flex-1">
-          {children}
+          {/* الغلاف المفتاحي يمنع خطأ الترطيب 418 المتقطع (أعمالنا خاصة):
+              عنصر الصفحة الذي يمرّره Next هنا يحمل error.tsx (وحدة عميل تُحمَّل
+              آخرًا)، فإن لم تصل بعد صار الابن «كسولًا» يعلّق React وهو يطابق
+              <main> نفسه، وعند الإعادة يطالب بـ<main> من موضع أبنائه فيفشل
+              الترطيب ويُعاد رسم الصفحة كلها. React 19.3 أصلح الإعادة، وNext 15
+              يحمل 19.2. مع الغلاف يقع التعليق على عنصر بلا DOM فتصح الإعادة.
+              المفتاح ضروري: Fragment بلا مفتاح يُذاب في <main> فيعود الخطأ.
+              فحصه: npm run check:hydration */}
+          <Fragment key="page">{children}</Fragment>
         </main>
 
         <Footer settings={settings} />

@@ -1,6 +1,7 @@
 import { Clock, Eye } from 'lucide-react';
 import { getLocale, getTranslations } from 'next-intl/server';
 
+import type { CardHeading } from '@/components/content/cards';
 import { CoverImage } from '@/components/content/media';
 import { Badge, Card } from '@/components/ui/misc';
 import type { PostListItem } from '@/lib/api/types';
@@ -11,9 +12,11 @@ import { formatDate } from '@/lib/utils/format';
 export async function PostCard({
   post,
   priority = false,
+  heading: Heading = 'h3',
 }: {
   post: PostListItem;
   priority?: boolean;
+  heading?: CardHeading;
 }) {
   const locale = (await getLocale()) as Locale;
   const t = await getTranslations('blog');
@@ -36,14 +39,14 @@ export async function PostCard({
           </Badge>
         ) : null}
 
-        <h3 className="mb-2 text-h3 font-semibold">
+        <Heading className="mb-2 text-h3 font-semibold">
           <Link
             href={`/blog/${post.slug}`}
             className="after:absolute after:inset-0 focus-visible:outline-none"
           >
             {post.title}
           </Link>
-        </h3>
+        </Heading>
 
         {post.excerpt ? (
           <p className="mb-4 flex-1 text-base text-muted">{post.excerpt}</p>

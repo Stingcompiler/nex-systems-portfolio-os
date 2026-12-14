@@ -74,7 +74,7 @@ export default async function CaseStudiesPage({
         {caseStudies.results.length ? (
           <CardGrid count={caseStudies.results.length}>
             {caseStudies.results.map((caseStudy) => (
-              <CaseStudyCard key={caseStudy.id} caseStudy={caseStudy} />
+              <CaseStudyCard key={caseStudy.id} caseStudy={caseStudy} heading="h2" />
             ))}
           </CardGrid>
         ) : (

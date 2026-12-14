@@ -33,9 +33,11 @@ function DirectionArrow() {
 export async function ServiceCard({
   service,
   basePath,
+  heading: Heading = 'h3',
 }: {
   service: ServiceListItem;
   basePath: '/services' | '/solutions';
+  heading?: CardHeading;
 }) {
   const locale = (await getLocale()) as Locale;
   const t = await getTranslations('common');
@@ -45,14 +47,14 @@ export async function ServiceCard({
   return (
     <Card interactive className="relative flex h-full flex-col">
       {/* «مميّزة» تحكم الترتيب فقط: أغلب الخدمات تحملها فلا تميّز شيئًا كشارة */}
-      <h3 className="mb-3 text-h3 font-semibold">
+      <Heading className="mb-3 text-h3 font-semibold">
         <Link
           href={`${basePath}/${service.slug}`}
           className="after:absolute after:inset-0 focus-visible:outline-none"
         >
           {service.title}
         </Link>
-      </h3>
+      </Heading>
 
       {/* 16px لا 14: وصف يُقرأ، لا حاشية — كانت ستّ بطاقات نص متكاثف */}
       <p className="mb-5 flex-1 text-base text-muted">{service.short_description}</p>
@@ -76,12 +78,18 @@ export async function ServiceCard({
   );
 }
 
+/** مستوى عنوان البطاقة: h2 حين تأتي البطاقات مباشرة تحت h1 الصفحة (صفحات
+ *  القوائم)، وh3 (الافتراضي) حين تقع داخل قسم له h2 كالرئيسية. الشكل لا يتغيّر. */
+export type CardHeading = 'h2' | 'h3';
+
 export async function ProjectCard({
   project,
   priority = false,
+  heading: Heading = 'h3',
 }: {
   project: ProjectListItem;
   priority?: boolean;
+  heading?: CardHeading;
 }) {
   const locale = (await getLocale()) as Locale;
   const t = await getTranslations('projects');
@@ -114,14 +122,14 @@ export async function ProjectCard({
           {project.has_case_study ? <Badge tone="primary">{t('hasCaseStudy')}</Badge> : null}
         </div>
 
-        <h3 className="mb-2 text-h3 font-semibold">
+        <Heading className="mb-2 text-h3 font-semibold">
           <Link
             href={`/projects/${project.slug}`}
             className="after:absolute after:inset-0 focus-visible:outline-none"
           >
             {project.title}
           </Link>
-        </h3>
+        </Heading>
 
         {/* ثلاثة أسطر: في صف من أربع بطاقات كان الملخص الكامل سبعة أسطر (176px)
             فتضاعف ارتفاع البطاقة؛ النص كاملًا في صفحة المشروع. بلا flex-1: التمدد
@@ -144,21 +152,27 @@ export async function ProjectCard({
   );
 }
 
-export async function CaseStudyCard({ caseStudy }: { caseStudy: CaseStudyListItem }) {
+export async function CaseStudyCard({
+  caseStudy,
+  heading: Heading = 'h3',
+}: {
+  caseStudy: CaseStudyListItem;
+  heading?: CardHeading;
+}) {
   const t = await getTranslations('common');
 
   return (
     <Card interactive className="relative flex h-full flex-col">
       <Badge className="mb-3 self-start">{caseStudy.project?.sector_display}</Badge>
 
-      <h3 className="mb-2 text-h3 font-semibold">
+      <Heading className="mb-2 text-h3 font-semibold">
         <Link
           href={`/case-studies/${caseStudy.slug}`}
           className="after:absolute after:inset-0 focus-visible:outline-none"
         >
           {caseStudy.title}
         </Link>
-      </h3>
+      </Heading>
 
       <p className="mb-5 flex-1 text-base text-muted">{caseStudy.overview}</p>
 

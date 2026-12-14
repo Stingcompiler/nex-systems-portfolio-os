@@ -44,7 +44,7 @@ export function ShareButtons({ url, title }: { url: string; title: string }) {
         type="button"
         onClick={share}
         aria-label={t('share')}
-        className="inline-flex size-10 items-center justify-center rounded-full border border-border text-muted hover:bg-surface-hover hover:text-foreground"
+        className="inline-flex size-11 items-center justify-center rounded-full border border-border text-muted hover:bg-surface-hover hover:text-foreground"
       >
         <Share2 className="size-4" aria-hidden="true" />
       </button>
@@ -52,7 +52,7 @@ export function ShareButtons({ url, title }: { url: string; title: string }) {
         type="button"
         onClick={copy}
         aria-label={t('copyLink')}
-        className="inline-flex size-10 items-center justify-center rounded-full border border-border text-muted hover:bg-surface-hover hover:text-foreground"
+        className="inline-flex size-11 items-center justify-center rounded-full border border-border text-muted hover:bg-surface-hover hover:text-foreground"
       >
         {copied ? (
           <Check className="size-4 text-success" aria-hidden="true" />

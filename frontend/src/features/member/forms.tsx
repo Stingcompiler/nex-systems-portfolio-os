@@ -120,7 +120,10 @@ export function LoginForm() {
       <Field id="password" label={t('password')} type="password" autoComplete="current-password"
         value={password} onChange={setPassword} />
       <div className="mb-4 text-end">
-        <Link href="/forgot-password" className="text-sm text-primary hover:underline">
+        <Link
+          href="/forgot-password"
+          className="-my-3 inline-flex min-h-11 items-center text-sm text-primary hover:underline"
+        >
           {t('forgotPassword')}
         </Link>
       </div>

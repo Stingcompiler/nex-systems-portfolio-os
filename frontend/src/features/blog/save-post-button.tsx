@@ -62,7 +62,7 @@ export function SavePostButton({
       disabled={pending}
       aria-pressed={saved}
       className={cn(
-        'inline-flex min-h-10 items-center gap-2 rounded-full border px-4 text-sm transition-colors',
+        'inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm transition-colors',
         saved
           ? 'border-primary bg-primary-soft text-primary'
           : 'border-border text-muted hover:text-foreground',

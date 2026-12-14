@@ -55,7 +55,7 @@ export async function Header({ settings }: { settings: SiteSettings | null }) {
       <Container className="flex h-16 items-center gap-3 sm:gap-6">
         <Link
           href="/"
-          className="flex shrink-0 items-center gap-2 sm:gap-3"
+          className="flex min-h-11 shrink-0 items-center gap-2 sm:gap-3"
           aria-label={settings?.site_name || SITE_NAME_FALLBACK}
         >
           <SiteMark settings={settings} />
@@ -105,7 +105,10 @@ export async function Header({ settings }: { settings: SiteSettings | null }) {
                 rel="noopener noreferrer"
                 aria-label={t('whatsappAria')}
                 title={t('whatsappAria')}
-                className="inline-flex size-10 items-center justify-center rounded-lg text-[#25D366] transition-colors hover:bg-success-soft md:hidden"
+                // زر أيقونة بلا نص: أخضر واتساب (#25D366) يبلغ 1.86∶1 على الترويسة
+                // الفاتحة، ودون 3∶1 لا يُرى الزر (WCAG 1.4.11). success يبقى أخضر
+                // ويبلغ ≈4.9∶1 فاتحًا و≈10∶1 داكنًا. الأزرار ذات النص تحتفظ بلون العلامة
+                className="inline-flex size-11 items-center justify-center rounded-lg text-success transition-colors hover:bg-success-soft md:hidden"
               >
                 <WhatsAppIcon className="size-6" />
               </a>

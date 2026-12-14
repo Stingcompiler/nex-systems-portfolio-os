@@ -148,7 +148,7 @@ export default async function ProjectsPage({
         {projects.results.length ? (
           <CardGrid count={projects.results.length}>
             {projects.results.map((project, index) => (
-              <ProjectCard key={project.id} project={project} priority={index < 3} />
+              <ProjectCard key={project.id} project={project} priority={index < 3} heading="h2" />
             ))}
           </CardGrid>
         ) : (

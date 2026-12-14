@@ -89,7 +89,7 @@ export function BlogFilters({
               onClick={() => apply({ category: '' })}
               aria-pressed={!activeCategory}
               className={cn(
-                'inline-flex min-h-10 items-center rounded-full border px-4 text-sm transition-colors',
+                'inline-flex min-h-11 items-center rounded-full border px-4 text-sm transition-colors',
                 !activeCategory
                   ? 'border-primary bg-primary text-primary-foreground'
                   : 'border-border bg-surface text-muted hover:bg-surface-hover',
@@ -105,7 +105,7 @@ export function BlogFilters({
                 onClick={() => apply({ category: category.slug })}
                 aria-pressed={activeCategory === category.slug}
                 className={cn(
-                  'inline-flex min-h-10 items-center rounded-full border px-4 text-sm transition-colors',
+                  'inline-flex min-h-11 items-center rounded-full border px-4 text-sm transition-colors',
                   activeCategory === category.slug
                     ? 'border-primary bg-primary text-primary-foreground'
                     : 'border-border bg-surface text-muted hover:bg-surface-hover',

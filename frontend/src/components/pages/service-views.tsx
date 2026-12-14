@@ -66,7 +66,7 @@ export async function ServiceListView({
       {items.length ? (
         <CardGrid count={items.length}>
           {items.map((service) => (
-            <ServiceCard key={service.id} service={service} basePath={`/${kind}`} />
+            <ServiceCard key={service.id} service={service} basePath={`/${kind}`} heading="h2" />
           ))}
         </CardGrid>
       ) : (
@@ -189,7 +189,10 @@ export async function ServiceDetailView({
               </div>
 
               <p className="mt-4 text-center text-sm text-muted">
-                <Link href="/contact" className="hover:text-foreground hover:underline">
+                <Link
+                  href="/contact"
+                  className="-my-3 inline-flex min-h-11 items-center hover:text-foreground hover:underline"
+                >
                   {t('notSureScope')}
                 </Link>
               </p>

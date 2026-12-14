@@ -488,7 +488,11 @@ export async function SectorsSection({
         })}
       </ul>
       <p className="mt-6 text-sm text-muted">
-        <Link href="/services" className="font-medium text-primary hover:underline">
+        {/* رابط منفرد لا داخل جملة: مساحة لمس 44px، والهامش السالب يحفظ التباعد */}
+        <Link
+          href="/services"
+          className="-my-3 inline-flex min-h-11 items-center font-medium text-primary hover:underline"
+        >
           {tHome('servicesLink')}
         </Link>
       </p>

@@ -106,7 +106,7 @@ export default async function BlogPage({
             {posts.results.length ? (
               <div className="grid gap-6 sm:grid-cols-2">
                 {posts.results.map((post, index) => (
-                  <PostCard key={post.id} post={post} priority={index < 2} />
+                  <PostCard key={post.id} post={post} priority={index < 2} heading="h2" />
                 ))}
               </div>
             ) : (

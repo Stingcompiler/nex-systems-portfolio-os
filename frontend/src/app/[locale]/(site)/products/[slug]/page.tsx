@@ -257,7 +257,10 @@ export default async function ProductPage({
 
       {/* مسار الرجوع لمن جاء من «أعمالنا» */}
       <Container className="py-10 text-center">
-        <Link href="/products" className="font-medium text-primary hover:underline">
+        <Link
+          href="/products"
+          className="-my-3 inline-flex min-h-11 items-center font-medium text-primary hover:underline"
+        >
           {tCommon('backTo', { page: t('title') })}
         </Link>
       </Container>

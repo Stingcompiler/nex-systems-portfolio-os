@@ -115,8 +115,11 @@ export default async function PostPage({
           <div className="mx-auto max-w-prose">
             <header className="mb-8">
               {post.category ? (
-                <Link href={`/blog?category=${post.category.slug}`}>
-                  <Badge tone="primary" className="mb-3">
+                <Link
+                  href={`/blog?category=${post.category.slug}`}
+                  className="-mt-2.5 mb-0.5 inline-flex min-h-11 items-center"
+                >
+                  <Badge tone="primary">
                     {post.category.name}
                   </Badge>
                 </Link>

@@ -93,7 +93,11 @@ export function Breadcrumbs({
         {items.map((item, index) => (
           <li key={item.name} className="flex items-center gap-2">
             {item.href ? (
-              <Link href={item.href} className="hover:text-foreground">
+              // مساحة لمس 44×44 دون تغيير التخطيط: الهامش السالب يعيد السطر لارتفاعه
+              <Link
+                href={item.href}
+                className="-my-3 inline-flex min-h-11 min-w-11 items-center justify-center hover:text-foreground"
+              >
                 {item.name}
               </Link>
             ) : (

@@ -133,7 +133,7 @@ export default async function ContactPage({
                           <a
                             href={channel.href}
                             dir={channel.href.startsWith('tel:') ? 'ltr' : undefined}
-                            className="font-medium hover:text-primary"
+                            className="-my-3 inline-flex min-h-11 items-center font-medium hover:text-primary"
                           >
                             {channel.value}
                           </a>

@@ -1,14 +1,14 @@
-# /etc/caddy/sites/stingdev.caddy — يُستورد من /etc/caddy/Caddyfile (import sites/*.caddy)
+# /etc/caddy/sites.d/stingdev.pro.caddy — يُستورد من /etc/caddy/Caddyfile (import sites.d/*.caddy)
 #
 # الموقع نفسه على نطاقين بلا تحويل بينهما: stingdev.pro وstingsystems.sd.
 # Caddy يصدر شهادة لكل اسم آليًا بمجرد أن يشير سجل A إلى الخادم، فأضف الاسم
 # هنا فقط بعد ضبط DNS وإلا تتكرر محاولات الإصدار الفاشلة.
-# عنوان sslip.io للتجربة: يشير إلى الخادم تلقائيًا بشهادة حقيقية.
 #
 # كل نطاق هنا يجب أن يظهر أيضًا في ALLOWED_HOSTS وCSRF_TRUSTED_ORIGINS
 # في .env، وإلا يرفض Django الحفظ من اللوحة على ذلك النطاق بـ 403.
+# المنفذ = APP_PORT في .env (3202 على ovh-new).
 
-stingdev.pro, www.stingdev.pro, stingsystems.sd, www.stingsystems.sd, stingdev.57-129-162-57.sslip.io {
+stingdev.pro, stingsystems.sd {
 	encode zstd gzip
-	reverse_proxy 127.0.0.1:3200
+	reverse_proxy 127.0.0.1:3202
 }

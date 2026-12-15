@@ -1,0 +1,10 @@
+# /etc/caddy/sites.d/www.stingdev.pro.caddy — www → النطاق الأساسي.
+# www يمر عبر وكيل Cloudflare فلا يصل إلينا تحدي TLS-ALPN؛ HTTP-01 وحده يعمل.
+www.stingdev.pro {
+	tls {
+		issuer acme {
+			disable_tlsalpn_challenge
+		}
+	}
+	redir https://stingdev.pro{uri} 308
+}

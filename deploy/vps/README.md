@@ -5,8 +5,8 @@
 ```
 /srv/apps/<app>/              المستودع + deploy/vps/.env
 /srv/backups/<app>/           النسخ الليلية
-/etc/caddy/Caddyfile          سطر واحد: import sites/*.caddy
-/etc/caddy/sites/<app>.caddy  النطاق → 127.0.0.1:<منفذ>
+/etc/caddy/Caddyfile             يبدأ بـ import sites.d/*.caddy
+/etc/caddy/sites.d/<name>.caddy  النطاق → 127.0.0.1:<منفذ> (نسخة كل ملف في caddy/ هنا)
 /srv/apps/PORTS.md            سجل المنافذ — منفذ لكل موقع
 ```
 
@@ -53,12 +53,17 @@ sudo docker compose exec app python /app/deploy/vps/pull_media.py https://stingd
 
 ### Caddy
 
+ملفات `caddy/` هنا مطابقة لما على الخادم (ovh-new): النطاقان الأساسيان في
+`stingdev.pro.caddy` يوجّهان إلى `APP_PORT` (3202)، وكل www في ملفه يحوّل إلى
+النطاق الأساسي. سجلات www تمر عبر وكيل Cloudflare، لذا تعطّل تحدي TLS-ALPN
+ويصدر Caddy شهادتها عبر HTTP-01.
+
 ```bash
-sudo cp stingdev.caddy /etc/caddy/sites/
+sudo cp caddy/*.caddy /etc/caddy/sites.d/
 sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
 ```
 
-جرّب على `https://stingdev.57-129-162-57.sslip.io` قبل تحويل DNS.
+عدّل الملف هنا أولًا ثم انسخه، كي لا يبتعد المستودع عن الخادم.
 
 ### النسخ الليلية
 
@@ -73,7 +78,7 @@ sudo systemctl start stingdev-backup.service && ls -lh /srv/backups/stingdev
 1. خفّض TTL سجلات DNS لـ stingdev.pro إلى 300 ثانية قبل يوم.
 2. أعد نقل قاعدة البيانات والملفات (الخطوتان أعلاه) لالتقاط آخر التغييرات.
 3. أضف `stingdev.pro, www.stingdev.pro` إلى سطر النطاق في
-   `/etc/caddy/sites/stingdev.caddy` وأعد تحميل Caddy، واضبط `COOKIE_DOMAIN`
+   `/etc/caddy/sites.d/stingdev.pro.caddy` وأعد تحميل Caddy، واضبط `COOKIE_DOMAIN`
    في `.env` كما كان على Render ثم `sudo docker compose up -d`.
 4. وجّه سجلَّي A لـ stingdev.pro وwww إلى `57.129.162.57`.
 5. بعد يومين بلا مشاكل: أوقف خدمة Render وCron Job الخاص بها.
@@ -84,14 +89,18 @@ sudo systemctl start stingdev-backup.service && ls -lh /srv/backups/stingdev
 الروابط الأساسية (canonical) وخريطة الموقع والبريد تبقى على `FRONTEND_URL`
 و`NEXT_PUBLIC_SITE_URL` أي stingdev.pro، فلا يُحسب المحتوى مكررًا.
 
-1. عند مسجّل النطاق (isoc.sd): اضبط خوادم الأسماء، ثم سجلَّي A لـ
-   `stingsystems.sd` و`www.stingsystems.sd` إلى عنوان الخادم نفسه الذي يشير
-   إليه stingdev.pro (`dig +short stingdev.pro`). انتظر حتى يجيب
+1. أضف النطاق إلى Cloudflare، ثم ضع عند مسجّل النطاق (isoc.sd) **خادمَي الأسماء
+   اللذين يعرضهما Cloudflare لهذا النطاق** (Overview أو DNS → Records). كل حساب
+   في Cloudflare له زوج مختلف: stingsystems.sd على dale/dora، لا على
+   kyrie/heather كـ number1.sd، ونسخ الزوج الخطأ يجعل Cloudflare يرفض
+   الاستعلام (REFUSED). اجعل سجل A للنطاق الأساسي إلى عنوان الخادم
+   (`dig +short stingdev.pro`) بلا وكيل (DNS only)، وانتظر حتى يجيب
    `dig +short stingsystems.sd @1.1.1.1` بذلك العنوان.
-2. أضف `stingsystems.sd, www.stingsystems.sd` إلى سطر النطاق في
-   `/etc/caddy/sites/stingdev.caddy` (انظر `stingdev.caddy` هنا)، ثم
+2. أضف النطاق الأساسي إلى سطر النطاق في `caddy/stingdev.pro.caddy`، وانسخ
+   `caddy/www.stingdev.pro.caddy` إلى ملف www للنطاق الجديد، ثم انسخهما إلى
+   `/etc/caddy/sites.d/` و
    `sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy`.
-   Caddy يصدر الشهادة آليًا خلال ثوانٍ.
+   Caddy يصدر الشهادة آليًا خلال ثوانٍ؛ بدون ملف www يعرض Cloudflare الخطأ 525.
 3. أضف النطاقين إلى `ALLOWED_HOSTS` و`CSRF_TRUSTED_ORIGINS` في `.env` (انظر
    `.env.example`) ثم `sudo docker compose up -d`. لا تغيّر `COOKIE_DOMAIN`.
 4. تحقّق: `curl -sI https://stingsystems.sd/ar` يرجع 200، وسجّل الدخول للوحة

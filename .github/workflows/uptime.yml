@@ -24,6 +24,7 @@ jobs:
           for url in \
             https://stingdev.pro/api/v1/health/ \
             https://stingdev.pro/ar \
+            https://stingsystems.sd/ar \
             https://pro.vezano.app/ \
             https://plus.vezano.app/ \
             https://vezano.app/ ; do
@@ -39,7 +40,7 @@ jobs:
           done
 
           # الشهادات تتجدد آليًا عبر Caddy؛ إن تعطّل التجديد ننبَّه قبل الانتهاء بأسبوعين
-          for host in stingdev.pro www.stingdev.pro pro.vezano.app plus.vezano.app vezano.app; do
+          for host in stingdev.pro www.stingdev.pro stingsystems.sd www.stingsystems.sd pro.vezano.app plus.vezano.app vezano.app; do
             end=$(echo | openssl s_client -connect "$host:443" -servername "$host" 2>/dev/null \
               | openssl x509 -noout -enddate | cut -d= -f2)
             days=$(( ( $(date -d "$end" +%s) - $(date +%s) ) / 86400 ))

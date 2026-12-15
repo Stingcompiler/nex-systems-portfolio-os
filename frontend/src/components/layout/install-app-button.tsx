@@ -180,7 +180,7 @@ export function InstallAppButton({
               type="button"
               onClick={() => setOpen(false)}
               aria-label={t('close')}
-              className="grid size-8 place-items-center rounded-md text-muted hover:bg-surface-hover"
+              className="-m-1.5 grid size-11 shrink-0 place-items-center rounded-md text-muted hover:bg-surface-hover"
             >
               <X className="size-4" aria-hidden="true" />
             </button>

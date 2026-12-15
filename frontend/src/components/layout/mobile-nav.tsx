@@ -153,7 +153,7 @@ export function MobileNav({
     <>
       <div
         className={cn(
-          'fixed inset-0 z-40 bg-background/70 backdrop-blur-sm lg:hidden',
+          'fixed inset-0 z-40 glass-scrim lg:hidden',
           closing ? 'motion-safe:animate-fade-out' : 'motion-safe:animate-fade-in',
         )}
         onClick={close}
@@ -180,7 +180,7 @@ export function MobileNav({
         }}
         className={cn(
           'fixed inset-y-0 start-0 z-50 flex w-[min(20rem,85vw)] flex-col',
-          'border-e border-border bg-surface shadow-card lg:hidden',
+          'border-e border-border bg-surface edge-light lg:hidden',
           // ينزلق من جهة البداية ويعود إليها: يسار في الإنجليزية ويمين في العربية
           closing
             ? 'motion-safe:ltr:animate-drawer-out-left motion-safe:rtl:animate-drawer-out-right'

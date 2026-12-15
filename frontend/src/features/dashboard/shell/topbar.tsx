@@ -6,10 +6,12 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
+import { ScrollHeader } from '@/components/layout/scroll-header';
 import { ThemeToggle } from '@/components/layout/theme-toggle';
 import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/lib/api/client';
 import { DASHBOARD_NAV } from '@/lib/constants/dashboard-nav';
+import { cn } from '@/lib/utils/cn';
 
 interface SearchGroup {
   key: string;
@@ -203,7 +205,7 @@ function DashboardSearch() {
           id={listId}
           role="listbox"
           aria-label="نتائج البحث"
-          className="absolute inset-x-0 top-full z-30 mt-1 max-h-[70vh] overflow-y-auto rounded-lg border border-border bg-surface shadow-card"
+          className="absolute inset-x-0 top-full z-30 mt-1 max-h-[70vh] overflow-y-auto rounded-lg border border-border bg-surface edge-light"
         >
           {noMatches ? (
             <p className="px-3 py-4 text-center text-sm text-muted">لا نتائج لهذا البحث.</p>
@@ -278,7 +280,16 @@ export function DashboardTopbar({ onOpenMenu }: { onOpenMenu: () => void }) {
   }
 
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-border bg-background/90 px-4 backdrop-blur">
+    // glass-bar بعتامة solid في الحالتين: الجداول تمرّ تحته مباشرة بنص 13px، فلا
+    // تخفيف فوق «البطل» هنا. بعد التمرير ظل يفصله عن رؤوس الجداول
+    <ScrollHeader
+      className={cn(
+        'glass-bar sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-border px-4 [--glass-rest:var(--glass-solid)]',
+        'transition-shadow duration-300 ease-out',
+        'data-[scrolled=true]:shadow-[0_6px_20px_-12px_rgb(15_23_42/0.25)]',
+        'dark:data-[scrolled=true]:shadow-[inset_0_-1px_0_rgb(255_255_255/0.04),0_6px_20px_-12px_rgb(0_0_0/0.5)]',
+      )}
+    >
       <button
         type="button"
         onClick={onOpenMenu}
@@ -333,6 +344,6 @@ export function DashboardTopbar({ onOpenMenu }: { onOpenMenu: () => void }) {
           </button>
         </div>
       </div>
-    </header>
+    </ScrollHeader>
   );
 }

@@ -41,6 +41,20 @@ export function Badge({
   );
 }
 
+/**
+ * شريحة زجاجية فوق غلاف صورة (القطاع في بطاقات المشاريع والمنتجات).
+ * النص foreground دائمًا: التركوازي والخافت لا يبلغان 4.5:1 فوق صورة داكنة
+ * إلا بعتامة شبه كاملة. على الهاتف واللمس تصير صلبة بلا تغبيش (globals.css).
+ * يضعها الأب داخل حاوية relative.
+ */
+export function CoverChip({ children }: { children: ReactNode }) {
+  return (
+    <span className="glass-chip pointer-events-none absolute end-3 top-3 z-10 inline-flex items-center rounded-full border border-white/50 px-2.5 py-1 text-xs font-medium text-foreground shadow-subtle dark:border-white/10">
+      {children}
+    </span>
+  );
+}
+
 export function Card({
   children,
   className,

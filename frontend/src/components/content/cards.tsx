@@ -2,7 +2,7 @@ import { ArrowRight, Quote } from 'lucide-react';
 import { getLocale, getTranslations } from 'next-intl/server';
 
 import { CoverImage } from '@/components/content/media';
-import { Badge, Card } from '@/components/ui/misc';
+import { Badge, Card, CoverChip } from '@/components/ui/misc';
 import type {
   CaseStudyListItem,
   ProjectListItem,
@@ -99,13 +99,18 @@ export async function ProjectCard({
       {/* بلا غلاف: بطاقة نصية مقصودة، لا مساحة لونية فارغة بحجم صورة
           توحي بأن المحتوى لم يكتمل */}
       {project.cover_image ? (
-        <div className="overflow-hidden border-b border-border">
-          <CoverImage
-            media={project.cover_image}
-            alt={project.title}
-            priority={priority}
-            className="rounded-b-none rounded-t-xl transition-transform duration-slow group-hover/card:scale-[1.04]"
-          />
+        <div className="relative">
+          <div className="overflow-hidden border-b border-border">
+            <CoverImage
+              media={project.cover_image}
+              alt={project.title}
+              priority={priority}
+              className="rounded-b-none rounded-t-xl transition-transform duration-slow group-hover/card:scale-[1.04]"
+            />
+          </div>
+          {/* القطاع على الغلاف: يُرى مع الصورة عند تصفّح القائمة. خارج الحاوية
+              المكبَّرة عند التحويم فلا يكبر معها */}
+          {project.sector !== 'general' ? <CoverChip>{project.sector_display}</CoverChip> : null}
         </div>
       ) : null}
 
@@ -116,7 +121,9 @@ export async function ProjectCard({
               {t(project.offering === 'product' ? 'productBadge' : 'readyProductBadge')}
             </Badge>
           ) : null}
-          {project.sector !== 'general' ? <Badge>{project.sector_display}</Badge> : null}
+          {project.sector !== 'general' && !project.cover_image ? (
+            <Badge>{project.sector_display}</Badge>
+          ) : null}
           <Badge>{project.project_type_display}</Badge>
           {/* بديل قسم «دراسات الحالة» على الرئيسية الذي كان يكرّر المشروع نفسه */}
           {project.has_case_study ? <Badge tone="primary">{t('hasCaseStudy')}</Badge> : null}

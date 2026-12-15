@@ -38,7 +38,7 @@ export async function AuthShell({
             {subtitle ? <p className="mt-2 text-sm text-muted">{subtitle}</p> : null}
           </div>
 
-          <div className="rounded-xl border border-border bg-surface/80 p-6 shadow-elevated backdrop-blur">
+          <div className="rounded-xl border border-border glass-card p-6 shadow-elevated">
             {children}
           </div>
 

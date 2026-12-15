@@ -108,7 +108,7 @@ export function MediaPickerDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-background/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 grid place-items-center glass-scrim p-4"
       role="dialog"
       aria-modal="true"
       aria-label="اختيار ملف"
@@ -118,7 +118,7 @@ export function MediaPickerDialog({
     >
       <div
         ref={dialogRef}
-        className="flex max-h-[85dvh] w-full max-w-3xl flex-col rounded-xl border border-border bg-surface shadow-card"
+        className="flex max-h-[85dvh] w-full max-w-3xl flex-col rounded-xl border border-border bg-surface edge-light"
       >
         <div className="flex items-center gap-3 border-b border-border p-4">
           <h2 className="flex-1 text-h3 font-semibold">مكتبة الوسائط</h2>

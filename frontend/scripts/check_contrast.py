@@ -63,4 +63,26 @@ for theme, colors in themes.items():
         ok = value >= minimum
         failed += not ok
         print(f"{'✓' if ok else '✗'} {theme:5} {value:5.2f} ≥ {minimum}  {label} ({fg} / {bg})")
+
+
+# الزجاج (تدقيق 2026-12-15): الشريط اللاصق بعتامة --glass-solid يمرّ تحته أي
+# محتوى، وأسوأه صورة سوداء تحت الفاتح وبيضاء تحت الداكن. التغبيش لا يرفع التباين
+# فوق مساحة لونية واحدة، فيُحسب المزيج مباشرة: a·الخلفية + (1−a)·الأسوأ
+def alpha(selector: str) -> float | None:
+    start = css.index(selector + " {")
+    body = css[start : css.index("\n  }", start)]
+    found = re.search(r"--glass-solid:\s*([\d.]+)\s*;", body)
+    return float(found.group(1)) if found else None
+
+
+glass = {"فاتح": alpha(":root"), "داكن": alpha(".dark") or alpha(":root")}
+worst = {"فاتح": (0, 0, 0), "داكن": (255, 255, 255)}
+for theme, colors in themes.items():
+    a = glass[theme]
+    backdrop = tuple(a * c + (1 - a) * w for c, w in zip(colors["background"], worst[theme]))
+    for fg, label in (("foreground", "النص على الشريط الزجاجي"), ("foreground-muted", "النص الخافت على الشريط الزجاجي")):
+        value = ratio(colors[fg], backdrop)
+        ok = value >= 4.5
+        failed += not ok
+        print(f"{'✓' if ok else '✗'} {theme:5} {value:5.2f} ≥ 4.5  {label} (--glass-solid {a})")
 sys.exit(1 if failed else 0)

@@ -329,7 +329,7 @@ export function DashboardSidebar({ onNavigate }: { onNavigate?: () => void }) {
                   disabled={hasActive}
                   aria-expanded={open}
                   aria-controls={listId}
-                  className="mb-0.5 flex min-h-8 w-full items-center gap-2 rounded px-2.5 text-xs font-medium text-muted hover:text-foreground disabled:cursor-default disabled:hover:text-muted"
+                  className="mb-0.5 flex min-h-11 w-full items-center gap-2 rounded px-2.5 text-xs lg:min-h-8 font-medium text-muted hover:text-foreground disabled:cursor-default disabled:hover:text-muted"
                 >
                   <span className="flex-1 text-start">{group.label}</span>
                   {!open && groupBadge > 0 ? (

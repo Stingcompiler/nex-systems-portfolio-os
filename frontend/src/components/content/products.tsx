@@ -4,7 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { CoverImage } from '@/components/content/media';
 import { buttonClass } from '@/components/ui/button-styles';
 import { IntentLink } from '@/components/ui/intent-link';
-import { Badge, Card } from '@/components/ui/misc';
+import { Badge, Card, CoverChip } from '@/components/ui/misc';
 import type { ProjectListItem } from '@/lib/api/types';
 import { Link } from '@/lib/i18n/navigation';
 
@@ -44,18 +44,21 @@ export async function ProductCard({
   return (
     <Card className="flex h-full flex-col overflow-hidden p-0">
       {product.cover_image ? (
-        <IntentLink href={href} tabIndex={-1} aria-hidden="true" className="block border-b border-border">
-          <CoverImage
-            media={product.cover_image}
-            alt=""
-            priority={priority}
-            className="rounded-b-none rounded-t-xl"
-          />
-        </IntentLink>
+        <div className="relative">
+          <IntentLink href={href} tabIndex={-1} aria-hidden="true" className="block border-b border-border">
+            <CoverImage
+              media={product.cover_image}
+              alt=""
+              priority={priority}
+              className="rounded-b-none rounded-t-xl"
+            />
+          </IntentLink>
+          {product.sector !== 'general' ? <CoverChip>{product.sector_display}</CoverChip> : null}
+        </div>
       ) : null}
 
       <div className="flex flex-1 flex-col p-6">
-        {product.sector !== 'general' ? (
+        {product.sector !== 'general' && !product.cover_image ? (
           <Badge className="mb-3 self-start">{product.sector_display}</Badge>
         ) : null}
         <h3 className="mb-1 text-h3 font-semibold">

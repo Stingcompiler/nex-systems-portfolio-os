@@ -80,7 +80,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               key={toast.id}
               role={toast.kind === 'error' ? 'alert' : 'status'}
               className={cn(
-                'pointer-events-auto flex items-start gap-3 rounded-lg border p-3 shadow-card animate-fade-up',
+                'pointer-events-auto flex items-start gap-3 rounded-lg border p-3 edge-light motion-safe:animate-fade-up',
                 STYLES[toast.kind],
               )}
             >
@@ -94,11 +94,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 aria-hidden="true"
               />
               <p className="flex-1 text-sm">{toast.message}</p>
+              {/* 44px للمس بهامش سالب لا يكبّر الإشعار. التسمية بلغة الصفحة: المزوّد
+                  مشترك بين الموقع واللوحة خارج next-intl، والإشعار يُرسم في العميل فقط */}
               <button
                 type="button"
                 onClick={() => dismiss(toast.id)}
-                aria-label="إغلاق"
-                className="rounded p-0.5 text-muted hover:text-foreground"
+                aria-label={document.documentElement.lang.startsWith('en') ? 'Close' : 'إغلاق'}
+                className="-m-2.5 inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-surface-hover/60 hover:text-foreground"
               >
                 <X className="size-4" aria-hidden="true" />
               </button>

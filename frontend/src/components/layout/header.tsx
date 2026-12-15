@@ -47,9 +47,12 @@ export async function Header({ settings }: { settings: SiteSettings | null }) {
   return (
     <ScrollHeader
       className={cn(
-        'sticky top-0 z-30 border-b border-border/40 bg-background/75 backdrop-blur-xl',
+        // glass-bar: عتامة rest (0.75) فوق البطل وsolid (0.9) بعد التمرير، وتغبيش
+        // 12px مشبَّع بدل 24px — يُعاد رسمه مع كل إطار تمرير على الهواتف الضعيفة
+        'glass-bar sticky top-0 z-30 border-b border-border/40',
         'transition-[background-color,border-color,box-shadow] duration-300 ease-out',
-        'data-[scrolled=true]:border-border/70 data-[scrolled=true]:bg-background/90 data-[scrolled=true]:shadow-[0_6px_20px_-12px_rgb(15_23_42/0.25)]',
+        'data-[scrolled=true]:border-border/70 data-[scrolled=true]:shadow-[0_6px_20px_-12px_rgb(15_23_42/0.25)]',
+        'dark:data-[scrolled=true]:shadow-[inset_0_-1px_0_rgb(255_255_255/0.04),0_6px_20px_-12px_rgb(0_0_0/0.5)]',
       )}
     >
       <Container className="flex h-16 items-center gap-3 sm:gap-6">

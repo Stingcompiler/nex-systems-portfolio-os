@@ -105,7 +105,7 @@ export function SectorsMenu({
         >
           {/* الحركة على الصندوق الداخلي: الغلاف يتوسّط بـ translate، وحركة
               بالتحويل عليه كانت ستلغي التوسيط */}
-          <div className="origin-top rounded-xl border border-border bg-surface p-3 shadow-elevated motion-safe:animate-menu-in">
+          <div className="origin-top rounded-xl border border-border bg-surface p-3 edge-light motion-safe:animate-menu-in">
             <ul className="grid grid-cols-2 gap-1">
               {sectors.map((sector, index) => {
                 const Icon = sectorIcon(sector.slug, sector.sector);

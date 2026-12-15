@@ -308,12 +308,12 @@ function BackupsWorkspace() {
 
       {deleting ? (
         <div
-          className="fixed inset-0 z-50 grid place-items-center bg-background/80 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 grid place-items-center glass-scrim p-4"
           role="alertdialog"
           aria-modal="true"
           aria-labelledby="delete-backup-title"
         >
-          <div className="w-full max-w-sm rounded-xl border border-border bg-surface p-6 shadow-card">
+          <div className="w-full max-w-sm rounded-xl border border-border bg-surface p-6 edge-light">
             <TriangleAlert className="mb-3 size-6 text-danger" aria-hidden="true" />
             <h2 id="delete-backup-title" className="text-h3 font-semibold">
               حذف نسخة {formatWhen(deleting.created_at ?? deleting.modified_at)}؟
@@ -525,14 +525,14 @@ function RestoreDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-background/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 grid place-items-center overflow-y-auto glass-scrim p-4"
       role="alertdialog"
       aria-modal="true"
       aria-labelledby="restore-title"
     >
       <form
         onSubmit={onSubmit}
-        className="w-full max-w-lg rounded-xl border border-border bg-surface p-6 shadow-card"
+        className="w-full max-w-lg rounded-xl border border-border bg-surface p-6 edge-light"
       >
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>

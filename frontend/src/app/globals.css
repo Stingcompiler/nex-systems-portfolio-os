@@ -84,6 +84,19 @@
     --line-height-body: 1.65;
     --line-height-heading: 1.2;
     --line-height-display: 1.1;
+
+    /* ── الزجاج (تدقيق 2026-12-15) ──
+       عتامة الشريط: rest فوق البطل وحده، solid فوق محتوى يمرّ تحته. الحد الأدنى
+       المقيس لنص muted ≥ 4.5:1 فوق أسوأ خلفية (صورة سوداء/بيضاء) هو 0.83 —
+       لا تنزل solid عن 0.85 (يحرسه check_contrast.py) */
+    --glass-rest: 0.75;
+    --glass-solid: 0.9;
+    /* الستارة خلف الحوارات تُعتم بحبر الكحلي لا تُبيّض: لوحة بيضاء فوق صفحة
+       مبيّضة كانت 1.06:1، وفوق حبر 25% صارت 1.77:1 */
+    --scrim: var(--foreground);
+    --scrim-alpha: 0.25;
+    /* حافة مضيئة أعلى اللوحات العائمة — تظهر في الداكن، وبيضاء على أبيض في الفاتح */
+    --edge: 255 255 255 / 0.7;
   }
 
   .dark {
@@ -144,6 +157,10 @@
     --chart-3: 192 132 252; /* #C084FC */
     --chart-4: 244 114 182; /* #F472B6 */
     --chart-5: 96 165 250; /* #60A5FA */
+    /* الداكن قريب من الأسود أصلًا: الستارة سوداء، والفصل يأتي من حلقة الظل البيضاء */
+    --scrim: 0 0 0;
+    --scrim-alpha: 0.5;
+    --edge: 255 255 255 / 0.06;
     color-scheme: dark;
   }
 
@@ -329,6 +346,64 @@
     line-height: 1.5;
   }
 
+  /* ── الزجاج: أربعة أدوار فقط (تدقيق 2026-12-15) ──
+     لا زجاج على البطاقات والنماذج والجداول والنص الطويل والإشعارات: التباين
+     فيها بلا هامش. وطبقتان مغبّشتان على الشاشة حدًّا أقصى. تنبيه: backdrop-filter
+     يجعل العنصر كتلة احتواء لأي سليل fixed (انظر mobile-nav.tsx) */
+
+  /* شريط لاصق يمرّ المحتوى تحته (ترويسة الموقع، شريط اللوحة العلوي).
+     data-scrolled="false" فوق البطل يخفّف العتامة إلى rest */
+  .glass-bar {
+    --glass-alpha: var(--glass-solid);
+    background-color: rgb(var(--background) / var(--glass-alpha));
+    -webkit-backdrop-filter: blur(12px) saturate(1.4);
+    backdrop-filter: blur(12px) saturate(1.4);
+  }
+
+  .glass-bar[data-scrolled='false'] {
+    --glass-alpha: var(--glass-rest);
+  }
+
+  /* الستارة خلف الحوارات والأدراج: تعتيم بالحبر وتغبيش خفيف */
+  .glass-scrim {
+    background-color: rgb(var(--scrim) / var(--scrim-alpha));
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+  }
+
+  /* بطاقة فوق خلفية ساكنة فقط (hero-surface في صفحات الدخول) */
+  .glass-card {
+    background-color: rgb(var(--surface) / 0.8);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+
+  /* شريحة صغيرة فوق صورة: نص foreground فقط، لا primary ولا muted */
+  .glass-chip {
+    background-color: rgb(var(--surface) / 0.9);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+  }
+
+  /* شريط نافذة زخرفي فوق لقطة (معاينة البطل) — بلا نص، فالعتامة أخف */
+  .glass-strip {
+    background-color: rgb(var(--surface) / 0.7);
+    -webkit-backdrop-filter: blur(12px) saturate(1.4);
+    backdrop-filter: blur(12px) saturate(1.4);
+  }
+
+  .dark .glass-strip {
+    background-color: rgb(var(--surface) / 0.6);
+  }
+
+  /* اللوحات العائمة المعتمة (قوائم، حوارات، إشعارات): حافة علوية مضيئة
+     بدل الشفافية، مع ظل الارتفاع. يحل محل shadow-* على العنصر نفسه */
+  .edge-light {
+    box-shadow:
+      inset 0 1px 0 rgb(var(--edge)),
+      var(--shadow-lg);
+  }
+
   /* أي مسار أو شيفرة أو معرّف لاتيني داخل نص عربي */
 }
 
@@ -378,5 +453,62 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* شرائح الأغلفة تتكرر 12 مرة وأكثر في صفحات القوائم: على الهاتف واللمس
+   شريحة صلبة بلا تغبيش — الحد طبقتان مغبّشتان على الشاشة */
+@media (max-width: 639px), (pointer: coarse) {
+  .glass-chip {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background-color: rgb(var(--surface));
+  }
+}
+
+/* بلا backdrop-filter: لا يُرى المحتوى خلف الشريط حادًّا — يكاد يُصمت */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-bar,
+  .glass-bar[data-scrolled='false'] {
+    --glass-alpha: 0.97;
+  }
+
+  .glass-scrim {
+    --scrim-alpha: 0.45;
+  }
+
+  .glass-card,
+  .glass-chip,
+  .glass-strip,
+  .dark .glass-strip {
+    background-color: rgb(var(--surface));
+  }
+}
+
+/* من طلب تقليل الشفافية أو تباينًا أعلى: أسطح صلبة بلا تغبيش */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .glass-bar,
+  .glass-scrim,
+  .glass-card,
+  .glass-chip,
+  .glass-strip {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .glass-bar,
+  .glass-bar[data-scrolled='false'] {
+    --glass-alpha: 1;
+  }
+
+  .glass-scrim {
+    --scrim-alpha: 0.55;
+  }
+
+  .glass-card,
+  .glass-chip,
+  .glass-strip,
+  .dark .glass-strip {
+    background-color: rgb(var(--surface));
   }
 }

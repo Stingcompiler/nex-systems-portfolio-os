@@ -326,13 +326,19 @@ function StatCard({ label, value, tone }: { label: string; value?: number; tone:
 
 function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={onClose}>
+    // كبقية حوارات اللوحة: ستارة glass-scrim ولوحة surface، والإغلاق بضغطة تبدأ
+    // على الستارة نفسها — سحبٌ يبدأ داخل الحوار (تحديد نص) وينتهي خارجه لا يغلقه
+    <div
+      className="fixed inset-0 z-50 grid place-items-center glass-scrim p-4"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        onClick={(event) => event.stopPropagation()}
-        className="w-full max-w-md rounded-lg border border-border bg-background p-6 shadow-elevated"
+        className="w-full max-w-md rounded-xl border border-border bg-surface p-6 edge-light"
       >
         <h2 className="mb-3 text-h3 font-semibold">{title}</h2>
         {children}

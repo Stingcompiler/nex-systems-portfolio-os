@@ -377,9 +377,11 @@ export default function MediaLibraryPage() {
       )}
 
       {dragging ? (
+        // تغبيش خفيف يُسكت شبكة الصور خلف رسالة الإفلات. النص foreground لا primary:
+        // التركوازي يحتاج عتامة ≈0.99 فوق صورة داكنة ليبلغ 4.5:1 (تدقيق الزجاج)
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed inset-4 z-40 grid place-items-center rounded-2xl border-2 border-dashed border-primary bg-background/85 text-lg font-medium text-primary"
+          className="pointer-events-none fixed inset-4 z-40 grid place-items-center rounded-2xl border-2 border-dashed border-primary bg-background/85 text-lg font-medium text-foreground backdrop-blur-sm"
         >
           أفلت الملفات لرفعها
           {typeof folder === 'number'
@@ -520,7 +522,7 @@ function MediaDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-background/80 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex justify-end glass-scrim"
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -531,7 +533,7 @@ function MediaDrawer({
         role="dialog"
         aria-modal="true"
         aria-label={`تفاصيل الملف ${media.original_name}`}
-        className="flex h-dvh w-full max-w-md flex-col overflow-y-auto border-s border-border bg-surface p-4 focus:outline-none"
+        className="flex h-dvh w-full max-w-md flex-col overflow-y-auto border-s border-border bg-surface p-4 edge-light focus:outline-none"
       >
         <div className="mb-3 flex items-center justify-between gap-2">
           <h2 className="truncate text-sm font-semibold" title={media.original_name}>

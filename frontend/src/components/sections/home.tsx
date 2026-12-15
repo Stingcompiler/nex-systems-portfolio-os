@@ -174,9 +174,14 @@ export async function HeroSection({
           >
             <IntentLink
               href={`/projects/${preview.slug}`}
-              className="group/preview block overflow-hidden rounded-xl border border-border bg-surface shadow-lg"
+              className="group/preview relative block overflow-hidden rounded-xl border border-border bg-surface shadow-lg"
             >
-              <div className="flex items-center gap-1.5 border-b border-border px-4 py-2.5" aria-hidden="true">
+              {/* شريط النافذة زجاجي فوق أعلى اللقطة: المنتج يمرّ تحت إطاره كنافذة
+                  حقيقية. زخرفي بلا نص (aria-hidden)، طبقة واحدة ساكنة */}
+              <div
+                className="glass-strip absolute inset-x-0 top-0 z-10 flex items-center gap-1.5 border-b border-white/40 px-4 py-2.5 dark:border-white/5"
+                aria-hidden="true"
+              >
                 <span className="size-2.5 rounded-full bg-border-strong" />
                 <span className="size-2.5 rounded-full bg-border-strong" />
                 <span className="size-2.5 rounded-full bg-border-strong" />

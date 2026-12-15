@@ -67,11 +67,11 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
       {menuOpen ? (
         <>
           <div
-            className="fixed inset-0 z-30 bg-background/80 backdrop-blur-sm lg:hidden"
+            className="fixed inset-0 z-30 glass-scrim lg:hidden"
             onClick={() => setMenuOpen(false)}
             aria-hidden="true"
           />
-          <aside className="fixed inset-y-0 start-0 z-40 w-64 overflow-y-auto border-e border-border bg-surface lg:hidden">
+          <aside className="fixed inset-y-0 start-0 z-40 w-64 overflow-y-auto border-e border-border bg-surface edge-light lg:hidden">
             <DashboardSidebar onNavigate={() => setMenuOpen(false)} />
           </aside>
         </>

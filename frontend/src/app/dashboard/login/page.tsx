@@ -73,7 +73,7 @@ function LoginForm() {
         <form
           onSubmit={onSubmit}
           noValidate
-          className="rounded-xl border border-border bg-surface/80 p-6 shadow-elevated backdrop-blur"
+          className="rounded-xl border border-border glass-card p-6 shadow-elevated"
         >
           {restored !== null && !error ? (
             <div

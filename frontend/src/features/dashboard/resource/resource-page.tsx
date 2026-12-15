@@ -747,12 +747,12 @@ export function ResourcePage({ config }: { config: ResourceConfig }) {
 
       {confirmBulk ? (
         <div
-          className="fixed inset-0 z-50 grid place-items-center bg-background/80 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 grid place-items-center glass-scrim p-4"
           role="alertdialog"
           aria-modal="true"
           aria-label="حذف المحدَّد"
         >
-          <div className="w-full max-w-sm rounded-xl border border-border bg-surface p-6 shadow-card">
+          <div className="w-full max-w-sm rounded-xl border border-border bg-surface p-6 edge-light">
             <TriangleAlert className="mb-3 size-6 shrink-0 text-danger" aria-hidden="true" />
             <h2 className="text-h3 font-semibold">
               حذف <span className="num">{selectedRows.length}</span> من {config.title}؟
@@ -784,12 +784,12 @@ export function ResourcePage({ config }: { config: ResourceConfig }) {
 
       {confirmDelete ? (
         <div
-          className="fixed inset-0 z-50 grid place-items-center bg-background/80 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 grid place-items-center glass-scrim p-4"
           role="alertdialog"
           aria-modal="true"
           aria-label={t('confirmDelete.title')}
         >
-          <div className="w-full max-w-sm rounded-xl border border-border bg-surface p-6 shadow-card">
+          <div className="w-full max-w-sm rounded-xl border border-border bg-surface p-6 edge-light">
             <TriangleAlert className="mb-3 size-6 shrink-0 text-danger" aria-hidden="true" />
             {/* §15.4: الحوار يسمّي العنصر لا «العنصر» */}
             <h2 className="text-h3 font-semibold">

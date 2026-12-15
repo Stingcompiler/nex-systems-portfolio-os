@@ -79,7 +79,7 @@ export function Drawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-background/80 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex justify-end glass-scrim"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -91,7 +91,7 @@ export function Drawer({
         aria-label={label}
         aria-describedby={titleId}
         tabIndex={-1}
-        className={`flex h-dvh w-full ${width} flex-col border-s border-border bg-surface shadow-card focus:outline-none`}
+        className={`flex h-dvh w-full ${width} flex-col border-s border-border bg-surface edge-light focus:outline-none`}
       >
         <div className="flex items-center gap-3 border-b border-border p-4">
           <h2 id={titleId} className="min-w-0 flex-1 truncate text-h3 font-semibold">

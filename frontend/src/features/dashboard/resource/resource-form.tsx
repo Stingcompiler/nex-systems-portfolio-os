@@ -253,7 +253,7 @@ export function ResourceForm({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-background/80 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex justify-end glass-scrim"
       role="dialog"
       aria-modal="true"
       aria-label={heading}
@@ -264,7 +264,7 @@ export function ResourceForm({
       <form
         onSubmit={onSubmit}
         noValidate
-        className="flex h-dvh w-full max-w-2xl flex-col border-s border-border bg-surface shadow-card"
+        className="flex h-dvh w-full max-w-2xl flex-col border-s border-border bg-surface edge-light"
       >
         <div className="flex items-center gap-3 border-b border-border p-4">
           <h2 className="min-w-0 flex-1 truncate text-h3 font-semibold">{heading}</h2>

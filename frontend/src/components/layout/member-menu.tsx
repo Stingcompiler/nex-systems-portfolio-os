@@ -60,7 +60,7 @@ export function MemberMenu({
       href="/login"
       aria-label={t('loginButton')}
       title={t('loginButton')}
-      className="flex size-9 items-center justify-center rounded-full text-muted transition-colors duration-fast hover:bg-surface-hover hover:text-foreground"
+      className="flex size-11 items-center justify-center rounded-full text-muted transition-colors duration-fast hover:bg-surface-hover hover:text-foreground"
     >
       <LogIn className="size-[1.1rem] flip-rtl" aria-hidden="true" />
     </Link>

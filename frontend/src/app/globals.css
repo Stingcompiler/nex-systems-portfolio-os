@@ -385,9 +385,10 @@
     backdrop-filter: blur(4px);
   }
 
-  /* شريط نافذة زخرفي فوق لقطة (معاينة البطل) — بلا نص، فالعتامة أخف */
+  /* شريط نافذة زخرفي فوق لقطة (معاينة البطل) — بلا نص. 0.9 في الفاتح: بـ0.7
+     فوق لقطة كحلية صار شريطًا رماديًا مطفأً (فحص الإنتاج 2026-12-15) */
   .glass-strip {
-    background-color: rgb(var(--surface) / 0.7);
+    background-color: rgb(var(--surface) / 0.9);
     -webkit-backdrop-filter: blur(12px) saturate(1.4);
     backdrop-filter: blur(12px) saturate(1.4);
   }

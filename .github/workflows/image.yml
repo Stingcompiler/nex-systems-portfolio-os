@@ -13,10 +13,6 @@ on:
     branches: [main]
   workflow_dispatch:
 
-concurrency:
-  group: image-${{ github.ref }}
-  cancel-in-progress: true
-
 permissions:
   contents: read
   packages: write
@@ -64,6 +60,11 @@ jobs:
 
   build:
     needs: test
+    # الإلغاء عند دمج أحدث على مستوى job البناء وحده (L6-005): على مستوى
+    # الـworkflow كان يلغي التشغيل كله، بما فيه نشرًا جاريًا عبر SSH
+    concurrency:
+      group: image-${{ github.ref }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

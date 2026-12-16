@@ -37,10 +37,12 @@ def aggregate_daily_stats() -> int:
     for row in views.values("device_type").annotate(n=Count("id")):
         upsert("device", row["device_type"], row["n"])
 
+    # أعلى 20 مصدرًا فعلًا: بلا ترتيب كانت عشرين عشوائية
     for row in (
         views.exclude(referrer_domain="")
         .values("referrer_domain")
-        .annotate(n=Count("id"))[:20]
+        .annotate(n=Count("id"))
+        .order_by("-n", "referrer_domain")[:20]
     ):
         upsert("source", row["referrer_domain"], row["n"])
 
@@ -48,7 +50,11 @@ def aggregate_daily_stats() -> int:
     return written
 
 
-def prune_old_page_views(keep_days: int = 90) -> int:
+#: مدة بقاء صفوف PageView الخام؛ ما قبلها يُقرأ من DailyStat
+PAGE_VIEW_RETENTION_DAYS = 90
+
+
+def prune_old_page_views(keep_days: int = PAGE_VIEW_RETENTION_DAYS) -> int:
     """يحذف مشاهدات أقدم من المدة المحددة (بعد تجميعها)."""
     from datetime import timedelta
 

@@ -1,7 +1,8 @@
 import csv
 
 from django.db.models import Count, Prefetch, Q
-from django.http import HttpResponse
+from django.http import FileResponse, Http404, HttpResponse
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
 from rest_framework import serializers, status, viewsets
@@ -29,6 +30,7 @@ from apps.crm.models import (
     Interaction,
     Lead,
     ProjectRequest,
+    RequestAttachment,
 )
 from apps.crm.permissions import IsCrmStaff
 from apps.crm.serializers import (
@@ -53,6 +55,7 @@ from apps.crm.serializers import (
     TrackResultSerializer,
 )
 from apps.crm.services import convert_lead_to_client
+from apps.crm.storage import locate
 
 # --------------------------------------------------------------- عام
 
@@ -558,3 +561,51 @@ class CrmAttachmentViewSet(CrmBaseViewSet):
             uploaded_by=self.request.user,
             name=getattr(uploaded, "name", "ملف")[:255],
         )
+
+
+#: نوع المرفق في الرابط ← (النموذج، الحقل الذي يحمل الاسم الأصلي، نموذج الصلاحية)
+#  مرفق الطلب يُرى حيث يُرى الطلب نفسه (view_projectrequest)، ومرفق CRM
+#  بصلاحية قائمة المرفقات نفسها (view_crmattachment).
+ATTACHMENT_KINDS = {
+    "crm": (CrmAttachment, "name", CrmAttachment),
+    "request": (RequestAttachment, "original_name", ProjectRequest),
+}
+
+
+class AttachmentDownloadView(APIView):
+    """تنزيل مرفق CRM لفريق إدارة العملاء فقط (L1-002).
+
+    يقرأ من التخزين الخاص، ثم من المسار العام القديم لملف لم يُنقل بعد
+    بـ`move_crm_attachments`. الملف يُنزَّل دائمًا ولا يُفتح في الصفحة.
+    """
+
+    permission_classes = [IsCrmStaff]
+    permission_model = None
+
+    def initial(self, request, *args, **kwargs):
+        # IsCrmStaff يشتق الصلاحية من نموذج الـview، وهو هنا بحسب نوع المرفق
+        kind = kwargs.get("kind")
+        if kind in ATTACHMENT_KINDS:
+            self.permission_model = ATTACHMENT_KINDS[kind][2]
+        super().initial(request, *args, **kwargs)
+
+    @extend_schema(summary="تنزيل مرفق", responses={200: OpenApiResponse(description="الملف")})
+    def get(self, request, kind: str, pk: int):
+        if kind not in ATTACHMENT_KINDS:
+            raise Http404
+        model, name_field, _ = ATTACHMENT_KINDS[kind]
+        attachment = get_object_or_404(model, pk=pk)
+        name = attachment.file.name
+        storage = locate(name)
+        if storage is None:
+            raise Http404("الملف غير موجود")
+
+        display = (getattr(attachment, name_field) or "").strip() or name.rsplit("/", 1)[-1]
+        response = FileResponse(
+            storage.open(name, "rb"), as_attachment=True, filename=display
+        )
+        response["X-Content-Type-Options"] = "nosniff"
+        response["Content-Security-Policy"] = "sandbox; default-src 'none'"
+        response["Cache-Control"] = "private, no-store"
+        return response
+

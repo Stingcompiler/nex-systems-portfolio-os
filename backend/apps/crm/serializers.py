@@ -1,3 +1,5 @@
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.urls import reverse
 from rest_framework import serializers
 
 from apps.crm.enums import RequestStatus
@@ -13,12 +15,21 @@ from apps.crm.models import (
     ProjectRequest,
     RequestAttachment,
 )
+from apps.media_library.validators import validate_upload
 from apps.portfolio.models import Service
 
 #: أقصر وصف يكفي لفهم الحاجة والرد عليها — جملة واحدة لا كلمة.
 MIN_REQUEST_DESCRIPTION = 10
 
 # --------------------------------------------------------------- عام (نماذج الموقع)
+
+
+def attachment_download_url(kind: str, obj) -> str:
+    """رابط التنزيل المحمي بصلاحية CRM (L1-002) — المرفقات لم تعد على /media/."""
+    if not obj.file:
+        return ""
+    return reverse("v1:crm:attachment-download", kwargs={"kind": kind, "pk": obj.pk})
+
 
 
 class ContactMessageCreateSerializer(serializers.ModelSerializer):
@@ -172,7 +183,7 @@ class RequestAttachmentSerializer(serializers.ModelSerializer):
         fields = ["id", "file_url", "original_name", "size", "mime_type", "created_at"]
 
     def get_file_url(self, obj) -> str:
-        return obj.file.url if obj.file else ""
+        return attachment_download_url("request", obj)
 
 
 class ProjectRequestAdminSerializer(serializers.ModelSerializer):
@@ -473,7 +484,15 @@ class CrmAttachmentSerializer(serializers.ModelSerializer):
         extra_kwargs = {"file": {"write_only": True}}
 
     def get_file_url(self, obj) -> str:
-        return obj.file.url if obj.file else ""
+        return attachment_download_url("crm", obj)
+
+    def validate_file(self, value):
+        # نوع الملف من بايتاته لا من امتداده، وحدّ الحجم نفسه في مكتبة الوسائط (L1-002)
+        try:
+            validate_upload(value)
+        except DjangoValidationError as error:
+            raise serializers.ValidationError(error.messages) from error
+        return value
 
 
 class KanbanColumnSerializer(serializers.Serializer):

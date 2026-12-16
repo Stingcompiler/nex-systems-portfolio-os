@@ -21,15 +21,17 @@ TIMEOUT_SECONDS = 10
 
 
 def recipients_for(notification):
-    """مستخدمو الإشعار: المحدد، وإلا فريق إدارة العملاء كله."""
+    """مستخدمو الإشعار: المحدد، وإلا من يرى الإشعار العام في لوحته
+    (لطلبات المشاريع ورسائل التواصل: فريق إدارة العملاء)."""
     from apps.accounts.models import User
+    from apps.notifications.models import Notification
 
     if notification.recipient_id:
         return User.objects.filter(pk=notification.recipient_id, is_active=True)
     team = [
         user
         for user in User.objects.filter(is_active=True, push_subscriptions__isnull=False).distinct()
-        if user.is_superuser or (user.is_dashboard_user and user.has_perm("crm.view_lead"))
+        if notification.type in Notification.shared_types_for(user)
     ]
     return team
 

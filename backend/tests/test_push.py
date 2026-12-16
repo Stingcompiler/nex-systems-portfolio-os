@@ -182,3 +182,41 @@ def test_site_admin_receives_new_request_push(
         "https://push.example/owner-laptop",
         "https://push.example/owner-phone",
     ]
+
+
+@pytest.mark.parametrize(
+    "endpoint",
+    [
+        "https://fcm.googleapis.com/fcm/send/abc",
+        "https://updates.push.services.mozilla.com/wpush/v2/abc",
+        "https://autopush.push.services.mozilla.com/wpush/v2/abc",
+        "https://wns2-par02p.notify.windows.com/w/?token=abc",
+        "https://web.push.apple.com/abc",
+        "https://api.push.apple.com/abc",
+    ],
+)
+def test_known_push_services_are_accepted(api_client, team, endpoint):
+    """L1-014: عناوين خدمات المتصفحات المعروفة."""
+    _login(api_client, team["crm"])
+    response = api_client.post(SUBSCRIBE_URL, {**SUBSCRIPTION, "endpoint": endpoint}, format="json")
+    assert response.status_code == 201, response.data
+
+
+@pytest.mark.parametrize(
+    "endpoint",
+    [
+        "https://evil.example/x",
+        "https://127.0.0.1/x",
+        "https://localhost/x",
+        "https://fcm.googleapis.com.evil.example/x",
+        "https://evilpush.apple.com/x",
+        "https://notify.windows.com.evil.example/x",
+        "http://fcm.googleapis.com/fcm/send/abc",
+    ],
+)
+def test_unknown_push_hosts_are_rejected(api_client, team, endpoint):
+    """L1-014: الخادم لا يرسل إلى عنوان داخلي أو خادم عشوائي."""
+    _login(api_client, team["crm"])
+    response = api_client.post(SUBSCRIBE_URL, {**SUBSCRIPTION, "endpoint": endpoint}, format="json")
+    assert response.status_code == 400
+    assert not PushSubscription.objects.exists()

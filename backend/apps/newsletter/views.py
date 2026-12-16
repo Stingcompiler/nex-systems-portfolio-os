@@ -327,7 +327,9 @@ class SubscriberViewSet(
     queryset = Subscriber.objects.prefetch_related("interests").all()
     serializer_class = SubscriberAdminSerializer
     permission_classes = [HasDashboardPermission]
-    required_permissions = ["newsletter.view_subscriber"]
+    # L2-005: GET ← view_subscriber، POST ← add، PATCH ← change، DELETE ← delete.
+    # stats/export قراءة (والتصدير يفحص export_subscribers داخله).
+    per_method_permissions = True
     pagination_class = StandardPagination
     filterset_fields = ["status", "language", "source"]
     search_fields = ["email", "name"]
@@ -424,7 +426,8 @@ class InterestAdminViewSet(AuditLogMixin, viewsets.ModelViewSet):
     queryset = Interest.objects.annotate(subscriber_count=Count("subscribers"))
     serializer_class = InterestAdminSerializer
     permission_classes = [HasDashboardPermission]
-    required_permissions = ["newsletter.change_interest"]
+    # L2-005: view/add/change/delete_interest بحسب الفعل (كانت change_interest لكل شيء)
+    per_method_permissions = True
     pagination_class = None
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
 
@@ -440,7 +443,8 @@ class EmailTemplateViewSet(AuditLogMixin, viewsets.ModelViewSet):
     queryset = EmailTemplate.objects.all()
     serializer_class = EmailTemplateSerializer
     permission_classes = [HasDashboardPermission]
-    required_permissions = ["newsletter.view_emailtemplate"]
+    # L2-005: view/add/change/delete_emailtemplate بحسب الفعل
+    per_method_permissions = True
     pagination_class = LargePagination
     search_fields = ["name", "key"]
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
@@ -459,7 +463,19 @@ class CampaignViewSet(AuditLogMixin, viewsets.ModelViewSet):
     )
     serializer_class = CampaignSerializer
     permission_classes = [HasDashboardPermission]
-    required_permissions = ["newsletter.view_campaign"]
+    # L2-005: CRUD بحسب الفعل على Campaign. الإجراءات المخصصة بحسب أثرها؛
+    # stats/recipients قراءة عبر GET. send/schedule تفحص send_campaign داخلها أيضًا.
+    per_method_permissions = True
+    action_permissions = {
+        # يحسب الجمهور فقط ولا يغيّر شيئًا، وإن قُبل بـ POST
+        "preview_audience": ["newsletter.view_campaign"],
+        "test_send": ["newsletter.change_campaign"],
+        "send": ["newsletter.change_campaign"],
+        "schedule": ["newsletter.change_campaign"],
+        "cancel": ["newsletter.change_campaign"],
+        "duplicate": ["newsletter.view_campaign", "newsletter.add_campaign"],
+        "from_content": ["newsletter.add_campaign"],
+    }
     pagination_class = StandardPagination
     filterset_fields = ["status", "target_language"]
     search_fields = ["name", "subject_ar", "subject_en"]

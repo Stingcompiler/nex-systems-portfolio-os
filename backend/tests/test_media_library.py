@@ -399,3 +399,90 @@ def test_usages_and_delete_guard_follow_real_relations(manager_client):
     blocked = manager_client.delete(f"{MEDIA_URL}{media.pk}/")
     assert blocked.status_code == 409
     assert blocked.data["usage_count"] == 1
+
+
+# --- L1-004: SVG بقائمة سماح ومحلّل XML آمن بدل التعبير النمطي ---
+
+_SVG_NS = 'xmlns="http://www.w3.org/2000/svg"'
+_XLINK = 'xmlns:xlink="http://www.w3.org/1999/xlink"'
+
+_SVG_BYPASSES = {
+    # بادئة غير `svg:` تخفي script عن التعبير النمطي القديم
+    "prefixed_script": f'<svg {_SVG_NS}><x:script xmlns:x="http://www.w3.org/2000/svg">alert(1)</x:script></svg>',
+    "xhtml_script": f'<svg {_SVG_NS}><h:script xmlns:h="http://www.w3.org/1999/xhtml">alert(1)</h:script></svg>',
+    "entity_javascript_href": f'<svg {_SVG_NS} {_XLINK}><use xlink:href="javascript&#58;alert(1)"/></svg>',
+    "entity_javascript_style": f'<svg {_SVG_NS}><rect style="fill:url(javascript&#58;alert(1))"/></svg>',
+    "payload_after_512kb": f'<svg {_SVG_NS}><!--{"A" * (600 * 1024)}--><script>alert(1)</script></svg>',
+    "prefixed_foreign_object": f'<svg {_SVG_NS}><s:foreignObject xmlns:s="http://www.w3.org/2000/svg"><p xmlns="http://www.w3.org/1999/xhtml">x</p></s:foreignObject></svg>',
+    "doctype_entities": f'<!DOCTYPE svg [<!ENTITY a "b">]><svg {_SVG_NS}><text>&a;</text></svg>',
+    "external_entity": f'<!DOCTYPE svg [<!ENTITY a SYSTEM "file:///etc/passwd">]><svg {_SVG_NS}><text>&a;</text></svg>',
+    "stylesheet_pi": f'<?xml-stylesheet href="https://evil.example/x.css"?><svg {_SVG_NS}/>',
+    "uppercase_handler": f'<svg {_SVG_NS} ONLOAD="alert(1)"/>',
+    "external_href": f'<svg {_SVG_NS}><image href="https://evil.example/x.png"/></svg>',
+    "svg_data_uri_in_use": f'<svg {_SVG_NS}><use href="data:image/svg+xml;base64,PHN2Zy8+#x"/></svg>',
+    "external_css_url": f'<svg {_SVG_NS}><rect style="fill:url(https://evil.example/x)"/></svg>',
+    "style_import": f'<svg {_SVG_NS}><style>@import url(https://evil.example/x.css);</style></svg>',
+    "css_expression": f'<svg {_SVG_NS}><rect style="width:expression(alert(1))"/></svg>',
+    "animate_href": f'<svg {_SVG_NS}><animate attributeName="href" to="javascript:alert(1)"/></svg>',
+    "set_href": f'<svg {_SVG_NS}><set attributeName="href" to="javascript:alert(1)"/></svg>',
+    "unknown_element": f'<svg {_SVG_NS}><iframe src="https://evil.example"/></svg>',
+}
+
+_SVG_CLEAN = {
+    "icon_paths": f'<?xml version="1.0" encoding="UTF-8"?><svg {_SVG_NS} viewBox="0 0 24 24" width="24" height="24" fill="none"><path d="M0 0h24v24H0z" fill="none"/><path transform="rotate(45 12 12)" d="M12 2L2 22h20z" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    "gradients_and_use": f'<svg {_SVG_NS} {_XLINK} viewBox="0 0 10 10"><defs><linearGradient id="g" x1="0" x2="1" gradientTransform="rotate(90)"><stop offset="0" stop-color="#fff"/><stop offset="1" style="stop-color:#000"/></linearGradient><radialGradient id="r"><stop offset="0"/></radialGradient><symbol id="s" viewBox="0 0 2 2"><circle r="1" cx="1" cy="1"/></symbol></defs><rect fill="url(#g)" style="fill: url(\'#r\')" width="10" height="10"/><use href="#s"/><use xlink:href="#s" x="2"/></svg>',
+    "embedded_png": f'<svg {_SVG_NS} viewBox="0 0 1 1"><image href="data:image/png;base64,iVBORw0KGgo=" width="1" height="1"/></svg>',
+    "inkscape_export": (
+        f'<svg {_SVG_NS} xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" '
+        'xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd" '
+        'xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" '
+        'xmlns:cc="http://creativecommons.org/ns#" xmlns:dc="http://purl.org/dc/elements/1.1/" '
+        'inkscape:version="1.3" sodipodi:docname="logo.svg">'
+        '<sodipodi:namedview inkscape:zoom="1"/><metadata><rdf:RDF><cc:Work rdf:about="">'
+        '<dc:format>image/svg+xml</dc:format></cc:Work></rdf:RDF></metadata>'
+        '<g inkscape:label="Layer 1" inkscape:groupmode="layer"><rect width="1" height="1"/></g></svg>'
+    ),
+    "illustrator_export": (
+        '<?xml version="1.0" encoding="utf-8"?><!-- Generator: Adobe Illustrator -->'
+        f'<svg version="1.1" id="Layer_1" {_SVG_NS} x="0px" y="0px" viewBox="0 0 10 10" '
+        'style="enable-background:new 0 0 10 10;" xml:space="preserve">'
+        '<style type="text/css">.st0{fill:#2563EB;}</style>'
+        '<g data-name="Group"><path class="st0" d="M0 0h10v10z"/></g></svg>'
+    ),
+    "spinner": f'<svg {_SVG_NS} viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="none" stroke="#000"><animateTransform attributeName="transform" type="rotate" from="0 5 5" to="360 5 5" dur="1s" repeatCount="indefinite"/></circle></svg>',
+    "text_and_clip": f'<svg {_SVG_NS} viewBox="0 0 50 10"><clipPath id="c"><rect width="50" height="10"/></clipPath><g clip-path="url(#c)"><text x="0" y="8" font-family="sans-serif" font-size="8" text-anchor="start">مرحبا</text></g></svg>',
+}
+
+
+@pytest.mark.parametrize("name", sorted(_SVG_BYPASSES))
+def test_svg_bypass_is_rejected(manager_client, name):
+    upload = SimpleUploadedFile(
+        f"{name}.svg", _SVG_BYPASSES[name].encode("utf-8"), content_type="image/svg+xml"
+    )
+
+    response = manager_client.post(UPLOAD_URL, {"file": upload}, format="multipart")
+
+    assert response.status_code == 400, name
+    assert "رُفض لأسباب أمنية" in str(response.data)
+    assert MediaFile.objects.count() == 0
+
+
+@pytest.mark.parametrize("name", sorted(_SVG_CLEAN))
+def test_normal_svg_is_accepted(manager_client, name):
+    upload = SimpleUploadedFile(
+        f"{name}.svg", _SVG_CLEAN[name].encode("utf-8"), content_type="image/svg+xml"
+    )
+
+    response = manager_client.post(UPLOAD_URL, {"file": upload}, format="multipart")
+
+    assert response.status_code == 201, (name, response.data)
+
+
+@pytest.mark.parametrize("content", [b"not xml at all", b"<svg><rect/></svg>", b"<html/>"])
+def test_non_svg_content_is_rejected_as_invalid(manager_client, content):
+    upload = SimpleUploadedFile("fake.svg", content, content_type="image/svg+xml")
+
+    response = manager_client.post(UPLOAD_URL, {"file": upload}, format="multipart")
+
+    assert response.status_code == 400
+    assert "ليس SVG صالحًا" in str(response.data)

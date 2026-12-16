@@ -21,6 +21,7 @@ from apps.blog.serializers import (
 )
 from apps.core.audit import log_action
 from apps.core.models.system import AuditLog
+from apps.core.revalidate import queue_revalidate_for
 from apps.core.throttling import BeaconThrottle
 from apps.core.viewsets import PublicContentViewSet
 
@@ -103,6 +104,8 @@ class PostViewSet(PublicContentViewSet):
             post.published_at = timezone.now()
         post.save()
         log_action(AuditLog.Action.PUBLISH, instance=post, request=request)
+        # بدونها يظهر المقال المنشور بعد انتهاء مهلة الصفحة لا فورًا (L2-019)
+        queue_revalidate_for(post)
         return Response(PostAdminSerializer(post, context={"request": request}).data)
 
     @extend_schema(summary="حفظ المقال أو إلغاء حفظه", request=None)

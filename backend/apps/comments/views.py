@@ -21,6 +21,7 @@ from apps.core.audit import get_client_ip, get_user_agent
 from apps.core.mixins import AuditLogMixin
 from apps.core.pagination import LargePagination, StandardPagination
 from apps.core.permissions import HasDashboardPermission
+from apps.core.throttling import CommentReportThrottle
 
 
 class PublicCommentView(APIView):
@@ -112,6 +113,7 @@ class PublicCommentView(APIView):
 
 class CommentReportView(APIView):
     permission_classes = [AllowAny]
+    throttle_classes = [CommentReportThrottle]
     serializer_class = CommentReportSerializer
 
     @extend_schema(summary="الإبلاغ عن تعليق", request=CommentReportSerializer)
@@ -157,7 +159,14 @@ class CommentModerationViewSet(
     queryset = Comment.objects.select_related("post", "user").prefetch_related("reports")
     serializer_class = CommentAdminSerializer
     permission_classes = [HasDashboardPermission]
-    required_permissions = ["comments.approve_comment"]
+    # L2-005: القراءة ← view_comment، الحذف ← delete_comment،
+    # وقرارات الإشراف (اعتماد/رفض/سبام) ← approve_comment كما كانت.
+    per_method_permissions = True
+    action_permissions = {
+        "approve": ["comments.approve_comment"],
+        "reject": ["comments.approve_comment"],
+        "spam": ["comments.approve_comment"],
+    }
     pagination_class = StandardPagination
     filterset_fields = ["status", "post"]
     search_fields = ["content", "guest_name", "guest_email"]
@@ -206,7 +215,8 @@ class CommentReportModerationViewSet(
     queryset = CommentReport.objects.select_related("comment").all()
     serializer_class = CommentReportAdminSerializer
     permission_classes = [HasDashboardPermission]
-    required_permissions = ["comments.change_commentreport"]
+    # L2-005: GET ← view_commentreport، PATCH ← change_commentreport
+    per_method_permissions = True
     pagination_class = LargePagination
     filterset_fields = ["status", "reason"]
     http_method_names = ["get", "patch", "head", "options"]

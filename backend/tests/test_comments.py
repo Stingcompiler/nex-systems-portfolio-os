@@ -313,3 +313,18 @@ def test_reports_visible_to_managers(api_client, post, content_manager):
     response = api_client.get("/api/v1/comment-reports/")
     assert response.status_code == 200
     assert response.data["count"] == 1
+
+
+def test_comment_reports_have_their_own_hourly_limit(api_client, post):
+    """L1-014: البلاغ كان بلا حد معدّل؛ عشرة في الساعة لكل زائر."""
+    comment = Comment.objects.create(
+        post=post, guest_name="ز", content="تعليق", status="approved"
+    )
+    codes = [
+        api_client.post(
+            REPORT_URL, {"comment": comment.id, "reason": "offensive"}, format="json"
+        ).status_code
+        for _ in range(11)
+    ]
+    assert codes[:10] == [201] * 10
+    assert codes[10] == 429

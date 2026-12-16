@@ -1,8 +1,8 @@
 import re
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 
 from django.core.cache import cache
-from django.db.models import Count
+from django.db.models import Count, Sum
 from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
@@ -11,7 +11,8 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.analytics.models import PageView
+from apps.analytics.models import DailyStat, PageView
+from apps.analytics.tasks import PAGE_VIEW_RETENTION_DAYS
 from apps.analytics.utils import (
     anonymous_session_hash,
     classify_path,
@@ -21,6 +22,63 @@ from apps.analytics.utils import (
 from apps.core.audit import get_client_ip, get_user_agent
 from apps.core.permissions import HasDashboardPermission
 from apps.core.throttling import BeaconThrottle
+
+
+def _day_start(day):
+    """بداية اليوم المحلي — اليوم نفسه الذي يجمّعه `aggregate_daily_stats`."""
+    return timezone.make_aware(datetime.combine(day, time.min))
+
+
+def page_view_totals(since, until, now) -> dict:
+    """المشاهدات والزوار في [since, until) مع أن PageView يُقلَّم (L2-009).
+
+    PageView كامل لكل ما بعد ``now - PAGE_VIEW_RETENTION_DAYS`` (التقليم
+    يحذف ما قبل حدٍّ حُسب في وقت أسبق). ما قبل ذلك يُقرأ من DailyStat
+    بأيام محلية كاملة. ``since=None`` = منذ البداية، و``until=None`` = الآن.
+
+    - الفترة كلها داخل الاحتفاظ ← PageView وحده (كما كان).
+    - الفترة كلها قبله ← DailyStat للأيام [يوم since، يوم until).
+    - فترة تعبر الحد ← DailyStat حتى يوم الحد نفسه (مشمولًا، لأن PageView
+      قد قُلّم جزئيًا فيه)، وPageView من منتصف الليلة التالية. لا يُعدّ يوم
+      مرتين ولا تسقط ساعات بين المصدرين.
+    """
+    edge = now - timedelta(days=PAGE_VIEW_RETENTION_DAYS)
+
+    def from_page_views(start, end):
+        views = PageView.objects.all()
+        if start is not None:
+            views = views.filter(created_at__gte=start)
+        if end is not None:
+            views = views.filter(created_at__lt=end)
+        return {
+            "page_views": views.count(),
+            "unique_visitors": views.values("session_hash").distinct().count(),
+        }
+
+    def from_daily_stats(first_day, end_day):
+        rows = DailyStat.objects.filter(
+            metric__in=("page_views", "unique_visitors"), dimension="", date__lt=end_day
+        )
+        if first_day is not None:
+            rows = rows.filter(date__gte=first_day)
+        sums = dict(rows.order_by().values_list("metric").annotate(total=Sum("value")))
+        return {
+            "page_views": sums.get("page_views", 0),
+            "unique_visitors": sums.get("unique_visitors", 0),
+        }
+
+    def local_day(moment):
+        return None if moment is None else timezone.localdate(moment)
+
+    if since is not None and since >= edge:
+        return from_page_views(since, until)
+    if until is not None and until <= edge:
+        return from_daily_stats(local_day(since), local_day(until))
+
+    boundary_day = timezone.localdate(edge) + timedelta(days=1)
+    old = from_daily_stats(local_day(since), boundary_day)
+    recent = from_page_views(_day_start(boundary_day), until)
+    return {key: old[key] + recent[key] for key in old}
 
 
 class PageViewBeaconSerializer(serializers.Serializer):
@@ -91,8 +149,10 @@ class PublicStatsView(APIView):
         if cached is not None:
             return Response(cached)
 
+        # منذ البداية: الأيام المقلَّمة من DailyStat والباقي من PageView (L2-009)
+        totals = page_view_totals(None, None, timezone.now())
         payload = {
-            "total_views": PageView.objects.count(),
+            "total_views": totals["page_views"],
             "unique_visitors": (
                 PageView.objects.exclude(session_hash="")
                 .values("session_hash")
@@ -110,9 +170,12 @@ class AnalyticsView(APIView):
     permission_classes = [HasDashboardPermission]
     required_permissions = ["core.view_analytics"]
 
-    def _range_start(self, request):
+    def _range_days(self, request) -> int:
         mapping = {"7d": 7, "30d": 30, "90d": 90}
-        days = mapping.get(request.query_params.get("range", "30d"), 30)
+        return mapping.get(request.query_params.get("range", "30d"), 30)
+
+    def _range_start(self, request):
+        days = self._range_days(request)
         return timezone.now() - timedelta(days=days), days
 
 
@@ -123,23 +186,24 @@ class OverviewView(AnalyticsView):
         from apps.blog.models import Post
         from apps.crm.models import Lead, ProjectRequest
 
-        start, days = self._range_start(request)
+        now = timezone.now()
+        days = self._range_days(request)
+        start = now - timedelta(days=days)
         # الفترة السابقة بالطول نفسه: «1,200 مشاهدة» بلا مقارنة لا تقول هل هذا جيد
         previous_start = start - timedelta(days=days)
 
         def window(since, until=None):
-            views = PageView.objects.filter(created_at__gte=since)
             leads = Lead.objects.filter(created_at__gte=since)
             requests = ProjectRequest.objects.filter(created_at__gte=since).exclude(
                 status="draft"
             )
             if until is not None:
-                views = views.filter(created_at__lt=until)
                 leads = leads.filter(created_at__lt=until)
                 requests = requests.filter(created_at__lt=until)
+            # المشاهدات الأقدم من مدة الاحتفاظ محذوفة من PageView: تُقرأ من
+            # DailyStat، وإلا قارنت فترة التسعين يومًا بصفر (نمو وهمي) — L2-009
             return {
-                "page_views": views.count(),
-                "unique_visitors": views.values("session_hash").distinct().count(),
+                **page_view_totals(since, until, now),
                 "leads": leads.count(),
                 "requests": requests.count(),
             }

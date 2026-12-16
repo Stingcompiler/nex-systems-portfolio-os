@@ -1,18 +1,32 @@
 """أتمتة إدارة العملاء: إنشاء Lead، الإشعارات، تحديث التواصل."""
 
-from django.db.models.signals import post_save
+from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
 
 from apps.crm.enums import RequestStatus
 from apps.crm.models import ContactMessage, Interaction, ProjectRequest
 
 
+@receiver(pre_save, sender=ProjectRequest)
+def remember_request_status(sender, instance: ProjectRequest, **kwargs):
+    """يحفظ الحالة المخزنة قبل الحفظ ليعرف `on_project_request` هل خرج الطلب من المسودة."""
+    previous = None
+    if instance.pk is not None:
+        previous = (
+            ProjectRequest.objects.filter(pk=instance.pk)
+            .values_list("status", flat=True)
+            .first()
+        )
+    instance._previous_status = previous
+
+
 @receiver(post_save, sender=ProjectRequest)
 def on_project_request(sender, instance: ProjectRequest, created: bool, **kwargs):
     """عند اكتمال طلب: إنشاء Lead + رسالة تأكيد + إشعار المدير.
 
-    يُتجاهل المسودات (draft) والطلبات التي أُنشئ لها Lead مسبقًا، فلا
-    يتكرر شيء عند التعديلات اللاحقة على الطلب.
+    يعمل مرة واحدة: عند إنشاء الطلب بحالة غير المسودة، أو عند خروجه من
+    المسودة (L3-004). كان يعمل عند كل حفظ لطلب بلا Lead، فحذف الـLead ثم
+    تعديل الطلب يعيد إنشاءه ويعيد إرسال «استلمنا طلبك».
     """
     # الاستيراد داخل الدالة يمنع دورات الاستيراد مع services/emails
     from apps.crm import emails, services
@@ -20,6 +34,9 @@ def on_project_request(sender, instance: ProjectRequest, created: bool, **kwargs
     if instance.status == RequestStatus.DRAFT:
         return
     if instance.lead_id is not None:
+        return
+    previous = getattr(instance, "_previous_status", None)
+    if not created and previous != RequestStatus.DRAFT:
         return
 
     services.create_lead_from_request(instance)

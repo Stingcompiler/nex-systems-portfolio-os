@@ -133,7 +133,9 @@ class PostAdminSerializer(CoverThumbMixin, serializers.ModelSerializer):
         status = attrs.get("status", getattr(self.instance, "status", None))
         # النشر لم يعد مشروطًا بحد أدنى للمحتوى (اختياري)، لكن تبقى صلاحية النشر:
         # المحرر لا يملك publish_post، فمحاولته النشر عبر النموذج تُرفض.
-        if status == Post.Status.PUBLISHED:
+        # والجدولة نشر مؤجَّل: `scheduled` بتاريخ ماضٍ تنشره المهمة خلال
+        # دقائق، فتتطلب الصلاحية نفسها (L2-004).
+        if status in (Post.Status.PUBLISHED, Post.Status.SCHEDULED):
             request = self.context.get("request")
             user = getattr(request, "user", None)
             if user and not (user.is_superuser or user.has_perm("blog.publish_post")):

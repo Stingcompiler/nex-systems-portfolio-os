@@ -206,7 +206,7 @@ class ProjectRequestAdminSerializer(serializers.ModelSerializer):
         ]
 
     def get_replies(self, obj) -> list:
-        return ClientReplySerializer(obj.replies.select_related("author"), many=True).data
+        return ClientReplySerializer(_replies(obj), many=True).data
 
 
 class ContactMessageAdminSerializer(serializers.ModelSerializer):
@@ -224,7 +224,7 @@ class ContactMessageAdminSerializer(serializers.ModelSerializer):
                             "message", "language", "created_at", "tracking_token", "replies"]
 
     def get_replies(self, obj) -> list:
-        return ClientReplySerializer(obj.replies.select_related("author"), many=True).data
+        return ClientReplySerializer(_replies(obj), many=True).data
 
 
 class ClientReplySerializer(serializers.ModelSerializer):
@@ -482,3 +482,10 @@ class KanbanColumnSerializer(serializers.Serializer):
     count = serializers.IntegerField()
     closed = serializers.BooleanField()
     leads = LeadListSerializer(many=True)
+
+
+def _replies(obj):
+    """ردود الفريق، من الجلب المسبق إن وُجد — بلا استعلام لكل صف في القوائم (L5-003)."""
+    if "replies" in getattr(obj, "_prefetched_objects_cache", {}):
+        return obj.replies.all()
+    return obj.replies.select_related("author")

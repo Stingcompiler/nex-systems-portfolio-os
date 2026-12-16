@@ -1,6 +1,6 @@
 import csv
 
-from django.db.models import Count, Q
+from django.db.models import Count, Prefetch, Q
 from django.http import HttpResponse
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
@@ -300,8 +300,10 @@ class CrmBaseViewSet(AuditLogMixin, viewsets.ModelViewSet):
     partial_update=extend_schema(summary="تحديث حالة الطلب"),
 )
 class ProjectRequestViewSet(ClientReplyMixin, CrmBaseViewSet):
-    queryset = ProjectRequest.objects.select_related("lead", "assigned_to").prefetch_related(
-        "attachments"
+    queryset = ProjectRequest.objects.select_related(
+        "lead", "assigned_to", "service"
+    ).prefetch_related(
+        "attachments", Prefetch("replies", queryset=ClientReply.objects.select_related("author"))
     )
     reply_target_field = "request"
     serializer_class = ProjectRequestAdminSerializer
@@ -338,7 +340,9 @@ class ProjectRequestViewSet(ClientReplyMixin, CrmBaseViewSet):
     partial_update=extend_schema(summary="تحديث حالة الرسالة"),
 )
 class ContactMessageViewSet(ClientReplyMixin, CrmBaseViewSet):
-    queryset = ContactMessage.objects.select_related("lead").all()
+    queryset = ContactMessage.objects.select_related("lead").prefetch_related(
+        Prefetch("replies", queryset=ClientReply.objects.select_related("author"))
+    )
     reply_target_field = "message"
 
     def after_reply(self, target) -> None:

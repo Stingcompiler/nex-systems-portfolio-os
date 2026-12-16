@@ -375,3 +375,64 @@ def test_related_posts_query_count_does_not_grow(api_client, blog):
         return [q for q in ctx.captured_queries if not q["sql"].startswith("SELECT COUNT(*)")]
 
     assert len(rows(three)) == len(rows(one))
+
+
+def _editor_post_payload(**extra):
+    return {
+        "title_ar": "محاولة جدولة",
+        "excerpt_ar": "ملخص",
+        "content_ar": " ".join(["كلمة"] * 150),
+        **extra,
+    }
+
+
+def test_editor_cannot_schedule_with_past_date(api_client, editor):
+    # L2-004: الجدولة بتاريخ ماضٍ كانت نشرًا فعليًا خلال 5 دقائق
+    _login(api_client, editor)
+    past = (timezone.now() - timezone.timedelta(days=1)).isoformat()
+
+    response = api_client.post(
+        POSTS_URL,
+        _editor_post_payload(status="scheduled", published_at=past),
+        format="json",
+    )
+    assert response.status_code == 400
+    assert "status" in response.data["errors"]
+    assert not Post.objects.filter(title_ar="محاولة جدولة").exists()
+
+
+def test_editor_cannot_schedule_existing_draft(api_client, editor):
+    _login(api_client, editor)
+    created = api_client.post(POSTS_URL, _editor_post_payload(status="draft"), format="json")
+    assert created.status_code == 201
+    slug = created.data["slug"]
+
+    response = api_client.patch(
+        f"{POSTS_URL}{slug}/", {"status": "scheduled"}, format="json"
+    )
+    assert response.status_code == 400
+    assert Post.objects.get(slug=slug).status == Post.Status.DRAFT
+
+
+def test_editor_can_still_save_draft_and_submit_for_review(api_client, editor):
+    _login(api_client, editor)
+    draft = api_client.post(POSTS_URL, _editor_post_payload(status="draft"), format="json")
+    assert draft.status_code == 201
+    review = api_client.patch(
+        f"{POSTS_URL}{draft.data['slug']}/", {"status": "in_review"}, format="json"
+    )
+    assert review.status_code == 200
+    assert Post.objects.get(slug=draft.data["slug"]).status == Post.Status.IN_REVIEW
+
+
+def test_content_manager_can_schedule(api_client, content_manager):
+    _login(api_client, content_manager)
+    future = (timezone.now() + timezone.timedelta(days=1)).isoformat()
+
+    response = api_client.post(
+        POSTS_URL,
+        _editor_post_payload(status="scheduled", published_at=future),
+        format="json",
+    )
+    assert response.status_code == 201
+    assert Post.objects.get(slug=response.data["slug"]).status == Post.Status.SCHEDULED

@@ -20,6 +20,9 @@ SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
 AUTH_COOKIE_SECURE = True
 
+# توثيق الـAPI (Swagger والمخطط) مغلق في الإنتاج — L1-014
+API_DOCS_PUBLIC = env.bool("API_DOCS_PUBLIC", default=False)
+
 # البريد عبر SMTP حقيقي
 EMAIL_BACKEND = env(
     "EMAIL_BACKEND", default="django.core.mail.backends.smtp.EmailBackend"

@@ -63,12 +63,21 @@ def api_root(_request):
 
 urlpatterns = [
     path("api/v1/", include((api_v1, "v1"))),
-    path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
-    path(
-        "api/schema/swagger-ui/",
-        SpectacularSwaggerView.as_view(url_name="schema"),
-        name="swagger-ui",
-    ),
+]
+
+# مخطط OpenAPI وSwagger يكشفان كل المسارات والحقول، فهما مغلقان في الإنتاج
+# (L1-014) إلا إن ضُبط API_DOCS_PUBLIC=True. يبقيان في التطوير والاختبار.
+if getattr(settings, "API_DOCS_PUBLIC", True):
+    urlpatterns += [
+        path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
+        path(
+            "api/schema/swagger-ui/",
+            SpectacularSwaggerView.as_view(url_name="schema"),
+            name="swagger-ui",
+        ),
+    ]
+
+urlpatterns += [
     # لوحة Django الإدارية على المسار التقليدي المتوقع
     path("admin/", admin.site.urls),
     # جذر منفذ الـ API: صفحة تعريف لا إعادة توجيه — تمنع الالتباس بمنفذ الواجهة

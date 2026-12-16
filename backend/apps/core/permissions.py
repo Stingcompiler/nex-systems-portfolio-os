@@ -29,11 +29,53 @@ class IsEmailVerified(permissions.BasePermission):
         return bool(user and user.is_authenticated and user.is_email_verified)
 
 
+#: فعل HTTP ← عملية صلاحية Django. الطرق الآمنة (GET/HEAD/OPTIONS) تقابل `view`.
+METHOD_ACTIONS = {
+    "POST": "add",
+    "PUT": "change",
+    "PATCH": "change",
+    "DELETE": "delete",
+}
+
+
+def model_permission(model, operation: str) -> str:
+    meta = model._meta
+    return f"{meta.app_label}.{operation}_{meta.model_name}"
+
+
+def permissions_for_method(view, method: str) -> list[str]:
+    """الصلاحيات التي يتطلبها الطلب بحسب فعله (L2-005).
+
+    1. إجراء مخصص مذكور في `view.action_permissions` ← قائمته كما هي.
+    2. غير ذلك ← صلاحية نموذج الـ ViewSet المقابلة للفعل:
+       الطرق الآمنة ← view_*، POST ← add_*، PUT/PATCH ← change_*، DELETE ← delete_*.
+    """
+    action_map = getattr(view, "action_permissions", None) or {}
+    action = getattr(view, "action", None)
+    if action in action_map:
+        return list(action_map[action])
+
+    model = getattr(view, "permission_model", None)
+    if model is None:
+        queryset = getattr(view, "queryset", None)
+        model = getattr(queryset, "model", None)
+    if model is None:
+        return []
+    operation = "view" if method in SAFE_METHODS else METHOD_ACTIONS.get(method)
+    if operation is None:
+        return []
+    return [model_permission(model, operation)]
+
+
 class HasDashboardPermission(permissions.BasePermission):
     """يشترط صلاحيات محددة يعلنها الـ ViewSet في `required_permissions`.
 
     يُستخدم للموارد التي لا يوجد لها نموذج مباشر أو التي تحتاج صلاحية
     مخصصة مثل `core.manage_settings`.
+
+    الـ ViewSet الذي يضبط `per_method_permissions = True` يُفحص بحسب فعل
+    الطلب بدلًا من القائمة الثابتة (انظر `permissions_for_method`)، فمن يملك
+    view_* وحدها يقرأ ولا يكتب ولا يحذف (L2-005).
     """
 
     message = "لا تملك صلاحية الوصول إلى هذا القسم"
@@ -50,7 +92,13 @@ class HasDashboardPermission(permissions.BasePermission):
         if not getattr(user, "is_dashboard_user", False):
             return False
 
-        required = getattr(view, "required_permissions", None) or []
+        if getattr(view, "per_method_permissions", False):
+            required = permissions_for_method(view, request.method)
+            # فعل لا يقابله شيء (نموذج غائب أو فعل غريب) يُرفض بدل أن يمر بـ all([])
+            if not required:
+                return False
+        else:
+            required = getattr(view, "required_permissions", None) or []
         return all(user.has_perm(permission) for permission in required)
 
 

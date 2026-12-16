@@ -1,3 +1,5 @@
+from urllib.parse import urlsplit
+
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import mixins, serializers, viewsets
@@ -77,13 +79,33 @@ class IsDashboardUser(IsAuthenticated):
         )
 
 
+#: خدمات إشعارات المتصفحات: Chrome/Edge (FCM)، وFirefox، وWindows، وSafari
+PUSH_SERVICE_HOSTS = frozenset({
+    "fcm.googleapis.com",
+    "updates.push.services.mozilla.com",
+    "web.push.apple.com",
+})
+PUSH_SERVICE_SUFFIXES = (
+    ".push.services.mozilla.com",
+    ".notify.windows.com",
+    ".push.apple.com",
+)
+
+
+def _is_push_service(host: str) -> bool:
+    host = host.lower().rstrip(".")
+    return host in PUSH_SERVICE_HOSTS or host.endswith(PUSH_SERVICE_SUFFIXES)
+
+
 class PushSubscribeSerializer(serializers.Serializer):
     endpoint = serializers.URLField(max_length=600)
     keys = serializers.DictField(child=serializers.CharField(max_length=200))
 
     def validate_endpoint(self, value):
-        # عناوين خدمات إشعارات المتصفحات عبر HTTPS فقط
-        if not value.startswith("https://"):
+        # عناوين خدمات إشعارات المتصفحات المعروفة عبر HTTPS فقط: الخادم يرسل
+        # طلبات إلى هذا العنوان، فلا يُقبل عنوان داخلي أو خادم عشوائي (L1-014)
+        parsed = urlsplit(value)
+        if parsed.scheme != "https" or not _is_push_service(parsed.hostname or ""):
             raise serializers.ValidationError("عنوان اشتراك غير صالح")
         return value
 

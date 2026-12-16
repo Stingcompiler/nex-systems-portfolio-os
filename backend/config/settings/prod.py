@@ -2,10 +2,26 @@
 
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
+
 from .base import *  # noqa: F403
 from .base import BASE_DIR, LOGGING, MIDDLEWARE, env  # noqa: F401
 
 DEBUG = False
+
+# أسرار إلزامية في الإنتاج (L1-009، L2-012): القيم الافتراضية في base.py علنية
+# في المستودع، فالإقلاع بها يعني توقيع الجلسات وJWT بمفتاح معروف، أو سرّ إبطال
+# يختلف بين app وworker فيُرفض كل إبطال بـ401. الرفض عند الإقلاع أوضح من ذلك.
+_PUBLIC_DEFAULTS = {
+    "SECRET_KEY": {"", "insecure-dev-key-do-not-use-in-production",
+                   "dev-only-insecure-key-replace-before-any-deployment-0123456789"},
+    "REVALIDATE_SECRET": {"", "change-me"},
+}
+for _name, _bad in _PUBLIC_DEFAULTS.items():
+    if globals()[_name] in _bad:
+        raise ImproperlyConfigured(
+            f"{_name} must be set to a private value in production (.env)."
+        )
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS")
 
 # النقل الآمن

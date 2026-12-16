@@ -15,6 +15,8 @@ fi
 
 cd /app/backend
 python manage.py migrate --noinput
+# جدول التخزين المؤقت المشترك لحدود المعدّل (L1-007). لا يفعل شيئًا إن وُجد.
+python manage.py createcachetable
 python manage.py seed_content --only-if-empty
 # صور رُفعت بلا عامل خلفي تبقى بلا نسخة WebP فتُخدم خامًا (1MB للصورة).
 # المعالجة هنا — قبل إقلاع Node — حيث الذاكرة كلها متاحة، ولا تمس إلا الناقص.

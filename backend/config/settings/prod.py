@@ -20,6 +20,18 @@ SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
 AUTH_COOKIE_SECURE = True
 
+# التخزين المؤقت مشترك بين عمّال Gunicorn (L1-007): مع LocMemCache كان لكل
+# عامل عدّاده، فحدود المعدّل فعليًا ثلاثة أضعاف وتُصفَّر مع كل تدوير للعامل.
+# الجدول يُنشأ في start.sh بـ createcachetable (متكرر التنفيذ، لا يمس غيره).
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+        "LOCATION": "django_cache",
+        # الافتراضي 300 مفتاح؛ كل IP يحمل عدّادًا لكل نطاق، فالقليل يطرد العدّادات
+        "OPTIONS": {"MAX_ENTRIES": 20000, "CULL_FREQUENCY": 4},
+    }
+}
+
 # توثيق الـAPI (Swagger والمخطط) مغلق في الإنتاج — L1-014
 API_DOCS_PUBLIC = env.bool("API_DOCS_PUBLIC", default=False)
 

@@ -366,7 +366,7 @@ KANBAN_COLUMN_LIMIT = 50
     destroy=extend_schema(summary="حذف عميل محتمل"),
 )
 class LeadViewSet(CrmBaseViewSet):
-    queryset = Lead.objects.select_related("owner").prefetch_related("services")
+    queryset = Lead.objects.select_related("owner", "client").prefetch_related("services")
     filterset_fields = ["status", "priority", "source", "owner", "country"]
     search_fields = ["name", "company", "email", "phone"]
     ordering_fields = ["created_at", "next_follow_up_at", "last_contact_at"]

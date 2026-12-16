@@ -341,6 +341,7 @@ class LeadListSerializer(serializers.ModelSerializer):
         ]
 
     def get_has_client(self, lead) -> bool:
+        # القائمة تجلب `client` مسبقًا (select_related) فلا استعلام لكل Lead (L5-002)
         return hasattr(lead, "client") and lead.client is not None
 
 

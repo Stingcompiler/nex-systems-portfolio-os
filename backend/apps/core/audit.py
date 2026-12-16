@@ -63,12 +63,23 @@ def log_action(
         return None
 
 
+_SENSITIVE_WORDS = ("password", "token", "secret")
+
+
+def _is_sensitive(field: str, exclude: tuple[str, ...] = ()) -> bool:
+    return any(word in field for word in (*_SENSITIVE_WORDS, *exclude))
+
+
+def redact_snapshot(snapshot: dict, exclude: tuple[str, ...] = ()) -> dict:
+    """لقطة الإنشاء بلا الحقول الحساسة — القاعدة نفسها التي يطبّقها `diff_instance`."""
+    return {key: value for key, value in snapshot.items() if not _is_sensitive(key, exclude)}
+
+
 def diff_instance(before: dict, after: dict, exclude: tuple[str, ...] = ()) -> dict:
     """يبني قاموس التغييرات بصيغة {الحقل: {"from": ..., "to": ...}}."""
-    sensitive = ("password", "token", "secret", *exclude)
     changes: dict[str, dict] = {}
     for field, new_value in after.items():
-        if any(word in field for word in sensitive):
+        if _is_sensitive(field, exclude):
             continue
         old_value = before.get(field)
         if old_value != new_value:

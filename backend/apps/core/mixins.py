@@ -4,7 +4,7 @@ from django.conf import settings
 from django.forms.models import model_to_dict
 from rest_framework.exceptions import NotAuthenticated
 
-from apps.core.audit import diff_instance, log_action
+from apps.core.audit import diff_instance, log_action, redact_snapshot
 from apps.core.models.system import AuditLog
 from apps.core.revalidate import queue_revalidate_for
 
@@ -70,7 +70,8 @@ class AuditLogMixin:
             AuditLog.Action.CREATE,
             instance=instance,
             request=self.request,
-            changes=self._snapshot(instance),
+            # تجزئة كلمة المرور كانت تُكتب في السجل عند إنشاء مستخدم (L1-010)
+            changes=redact_snapshot(self._snapshot(instance), self.audit_exclude_fields),
         )
         queue_revalidate_for(instance)
         return instance

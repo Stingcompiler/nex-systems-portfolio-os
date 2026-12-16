@@ -350,3 +350,22 @@ def test_follow_up_reminder_links_to_an_existing_page(seeded, make_user):
     assert remind_due_follow_ups() == 1
     notification = Notification.objects.get(type=Notification.Type.FOLLOW_UP_DUE)
     assert notification.link == f"/dashboard/crm/leads?open={lead.id}"
+
+
+def test_creating_a_user_does_not_write_the_password_hash_to_the_audit_log(
+    api_client, seeded, make_user
+):
+    from apps.core.models.system import AuditLog
+
+    admin = make_user(email="root@example.com", role="super_admin", is_superuser=True)
+    _login(api_client, admin)
+    response = api_client.post(
+        USERS_URL,
+        {"email": "new@example.com", "full_name": "جديد", "role": "member",
+         "password": "Another!Pass2026"},
+        format="json",
+    )
+    assert response.status_code == 201, response.data
+    entry = AuditLog.objects.filter(action=AuditLog.Action.CREATE).latest("id")
+    assert "password" not in entry.changes
+    assert entry.changes["email"] == "new@example.com"

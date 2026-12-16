@@ -334,7 +334,7 @@ class VerifyEmailView(APIView):
             token=serializer.validated_data["token"]
         ).select_related("user").first()
 
-        if record is None or not record.is_valid:
+        if record is None or not record.claim():
             return Response(
                 {
                     "detail": "رابط التحقق غير صالح أو منتهي الصلاحية",
@@ -345,7 +345,6 @@ class VerifyEmailView(APIView):
             )
 
         user = record.user
-        record.consume()
 
         if not user.is_email_verified:
             user.is_email_verified = True
@@ -426,7 +425,7 @@ class PasswordResetView(APIView):
             token=serializer.validated_data["token"]
         ).select_related("user").first()
 
-        if record is None or not record.is_valid:
+        if record is None or not record.claim():
             return Response(
                 {
                     "detail": "رابط الاستعادة غير صالح أو منتهي الصلاحية",
@@ -439,7 +438,6 @@ class PasswordResetView(APIView):
         user = record.user
         user.set_password(serializer.validated_data["new_password"])
         user.save(update_fields=["password"])
-        record.consume()
 
         # أي جلسة قائمة تصبح غير صالحة بعد تغيير كلمة المرور.
         blacklist_all_tokens(user)

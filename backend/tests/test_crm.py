@@ -494,3 +494,28 @@ def test_client_linked_by_crm_sees_requests_with_other_email(api_client, make_us
 
     data = api_client.get(MINE_URL).data
     assert [row["reference_code"] for row in data] == [request_obj.reference_code]
+
+
+def test_creating_a_client_without_client_since_defaults_to_today(api_client, crm_manager):
+    """كان `default=timezone.now` يضع datetime في حقل تاريخ، فيفشل المسلسل بـ500
+    بعد الحفظ عند إنشاء عميل من اللوحة بلا «عميل منذ»."""
+    from django.utils import timezone
+
+    _login(api_client, crm_manager)
+    response = api_client.post(
+        "/api/v1/clients/", {"name": "شركة النيل"}, format="json"
+    )
+    assert response.status_code == 201, response.content
+    assert response.data["client_since"] == timezone.now().date().isoformat()
+    client = Client.objects.get(pk=response.data["id"])
+    assert client.client_since == timezone.now().date()
+
+
+def test_creating_a_client_keeps_an_explicit_client_since(api_client, crm_manager):
+    _login(api_client, crm_manager)
+    response = api_client.post(
+        "/api/v1/clients/", {"name": "شركة النيل", "client_since": "2025-03-01"},
+        format="json",
+    )
+    assert response.status_code == 201
+    assert response.data["client_since"] == "2025-03-01"

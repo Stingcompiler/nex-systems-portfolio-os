@@ -314,6 +314,13 @@ class Lead(TimeStampedModel):
         self.save(update_fields=["first_contact_at", "last_contact_at", "updated_at"])
 
 
+def today_utc():
+    """تاريخ اليوم (UTC) لا datetime: `timezone.now` في DateField كان يُحفظ تاريخًا
+    لكنه يبقى datetime على الكائن، فيفشل المسلسل بعد الإنشاء بـ500. UTC يطابق
+    ما كان يُخزَّن فعلًا وما يكتبه `services.convert_lead`."""
+    return timezone.now().date()
+
+
 class Client(TimeStampedModel):
     """عميل متعاقد — يُنشأ من تحويل Lead مقبول."""
 
@@ -337,7 +344,7 @@ class Client(TimeStampedModel):
         "portfolio.Project", verbose_name="المشاريع",
         related_name="clients", blank=True,
     )
-    client_since = models.DateField("عميل منذ", default=timezone.now)
+    client_since = models.DateField("عميل منذ", default=today_utc)
     is_active = models.BooleanField("نشط", default=True, db_index=True)
 
     class Meta:

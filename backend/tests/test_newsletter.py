@@ -567,3 +567,12 @@ def test_unverified_account_subscribe_goes_through_email_confirmation(api_client
     s = Subscriber.objects.get(email="new@example.com")
     assert s.status == Subscriber.Status.PENDING
     assert s.user_id is None
+
+
+def test_subscriber_export_escapes_formulas(marketing_client):
+    """L1-011: الاسم القادم من نموذج عام لا يُنفَّذ صيغة في Excel."""
+    s = _active("x@example.com", "ar", ("articles",))
+    s.name = "=cmd|' /C calc'!A0"
+    s.save()
+    text = marketing_client.get("/api/v1/subscribers/export/").content.decode("utf-8")
+    assert "'=cmd" in text

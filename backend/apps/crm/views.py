@@ -1,5 +1,4 @@
 import csv
-import re
 
 from django.db.models import Count, Q
 from django.http import HttpResponse
@@ -17,6 +16,7 @@ from apps.core.mixins import AuditLogMixin
 from apps.core.models.system import AuditLog
 from apps.core.pagination import LargePagination, StandardPagination
 from apps.core.throttling import AnonWriteThrottle, TrackLookupThrottle
+from apps.core.utils.spreadsheet import csv_safe
 from apps.crm import tracking
 from apps.crm.enums import CLOSED_LEAD_STATUSES, ContactStatus, LeadStatus, RequestStatus
 from apps.crm.models import (
@@ -57,22 +57,6 @@ from apps.crm.services import convert_lead_to_client
 # --------------------------------------------------------------- عام
 
 
-
-#: قيمة رقمية أو رقم هاتف (+249 912 …، -5) لا تُعامل صيغة
-_PLAIN_NUMBER = re.compile(r"^[+-]?[\d\s().-]+$")
-
-
-def _csv_safe(value):
-    """يمنع تنفيذ قيمة من نموذج عام كصيغة عند فتح التصدير في Excel (L1-011).
-
-    خلية تبدأ بـ = أو @ أو tab أو CR — أو بـ + و- ولا تكون رقمًا أو هاتفًا —
-    تُسبق بفاصلة عليا فتُعرض نصًا كما هي.
-    """
-    if not isinstance(value, str) or not value:
-        return value
-    if value[0] in "=@\t\r" or (value[0] in "+-" and not _PLAIN_NUMBER.match(value)):
-        return "'" + value
-    return value
 
 class ContactMessageCreateView(APIView):
     permission_classes = [AllowAny]
@@ -489,7 +473,7 @@ class LeadViewSet(CrmBaseViewSet):
             "المصدر", "الحالة", "الأولوية", "الميزانية", "تاريخ الإنشاء",
         ])
         for lead in leads:
-            writer.writerow([_csv_safe(value) for value in (
+            writer.writerow([csv_safe(value) for value in (
                 lead.name, lead.company, lead.email, lead.phone, lead.country,
                 lead.get_source_display(), lead.get_status_display(),
                 lead.get_priority_display(), lead.expected_budget,

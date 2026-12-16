@@ -18,6 +18,7 @@ from apps.core.models.system import AuditLog
 from apps.core.pagination import LargePagination, StandardPagination
 from apps.core.permissions import HasDashboardPermission
 from apps.core.throttling import AnonWriteThrottle
+from apps.core.utils.spreadsheet import csv_safe
 from apps.newsletter import services
 from apps.newsletter.models import Campaign, CampaignRecipient, EmailTemplate, Interest, Subscriber
 from apps.newsletter.serializers import (
@@ -401,12 +402,12 @@ class SubscriberViewSet(
         writer.writerow(["البريد", "الاسم", "اللغة", "الحالة", "المصدر", "الاهتمامات",
                          "تاريخ التأكيد", "تاريخ الاشتراك"])
         for s in subscribers:
-            writer.writerow([
+            writer.writerow([csv_safe(value) for value in (
                 s.email, s.name, s.language, s.get_status_display(), s.get_source_display(),
                 " | ".join(i.name_ar for i in s.interests.all()),
                 s.confirmed_at.strftime("%Y-%m-%d") if s.confirmed_at else "",
                 s.created_at.strftime("%Y-%m-%d"),
-            ])
+            )])
         log_action(AuditLog.Action.EXPORT, request=request, model_name="Subscriber",
                    object_repr=f"{subscribers.count()} مشترك")
         return response

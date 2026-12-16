@@ -368,7 +368,6 @@ def test_export_neutralises_spreadsheet_formulas_but_keeps_phones(api_client, se
                         phone="-5")
     _login(api_client, manager)
 
-    # كل سطر يبدأ اليوم بـ BOM زائد (L3-009)، فيُزال قبل التحليل
     text = api_client.get(f"{LEADS_URL}export/").content.decode("utf-8").replace("\ufeff", "")
     rows = list(csv.reader(io.StringIO(text)))
     by_email = {row[2]: row for row in rows[1:]}

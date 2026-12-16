@@ -25,8 +25,8 @@
 ## المراحل
 
 - [x] المرحلة 1: الخريطة وخط الأساس
-- [ ] المرحلة 1: BUSINESS_LOGIC.md
-- [ ] المرحلة 2: REVIEW_REPORT.md وSYSTEM_DESIGN.md وDESIGN_SYSTEM.md
+- [x] المرحلة 1: BUSINESS_LOGIC.md
+- [x] المرحلة 2: REVIEW_REPORT.md وSYSTEM_DESIGN.md وDESIGN_SYSTEM.md
 - [ ] المرحلة 3: الإصلاحات
 - [ ] المرحلة 4: FIX_REPORT.md
 - [ ] المرحلة 5: التسليم

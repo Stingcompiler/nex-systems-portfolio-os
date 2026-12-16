@@ -437,3 +437,58 @@ def test_admin_update_without_password_is_unaffected(api_client, seeded, make_us
     target.refresh_from_db()
     assert target.full_name == "اسم جديد"
     assert target.check_password(target.raw_password)
+
+
+# --- L1-014: المدير لا يغيّر دوره ولا يعطّل نفسه عبر PATCH ---
+
+
+def test_admin_cannot_patch_own_role(api_client, seeded, make_user):
+    admin = make_user(email="root@example.com", role="super_admin", is_superuser=True)
+    _login(api_client, admin)
+
+    response = api_client.patch(f"{USERS_URL}{admin.id}/", {"role": "member"}, format="json")
+    assert response.status_code == 400
+    assert "role" in response.data["errors"]
+    admin.refresh_from_db()
+    assert admin.role == "super_admin"
+
+
+def test_admin_cannot_deactivate_self(api_client, seeded, make_user):
+    admin = make_user(email="root@example.com", role="super_admin", is_superuser=True)
+    _login(api_client, admin)
+
+    response = api_client.patch(f"{USERS_URL}{admin.id}/", {"is_active": False}, format="json")
+    assert response.status_code == 400
+    assert "is_active" in response.data["errors"]
+    admin.refresh_from_db()
+    assert admin.is_active is True
+
+
+def test_admin_can_edit_own_other_fields(api_client, seeded, make_user):
+    admin = make_user(email="root@example.com", role="super_admin", is_superuser=True)
+    _login(api_client, admin)
+
+    # النموذج يرسل الدور والحالة الحاليين مع التعديل؛ هذا ليس تغييرًا لهما
+    response = api_client.patch(
+        f"{USERS_URL}{admin.id}/",
+        {"full_name": "المدير", "role": "super_admin", "is_active": True},
+        format="json",
+    )
+    assert response.status_code == 200
+    admin.refresh_from_db()
+    assert admin.full_name == "المدير"
+
+
+def test_admin_can_still_change_others_role_and_status(api_client, seeded, make_user):
+    admin = make_user(email="root@example.com", role="super_admin", is_superuser=True)
+    target = make_user(email="target@example.com", role="editor")
+    _login(api_client, admin)
+
+    response = api_client.patch(
+        f"{USERS_URL}{target.id}/", {"role": "content_manager", "is_active": False},
+        format="json",
+    )
+    assert response.status_code == 200
+    target.refresh_from_db()
+    assert target.role == "content_manager"
+    assert target.is_active is False

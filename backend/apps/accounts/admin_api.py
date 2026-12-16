@@ -45,6 +45,7 @@ class UserAdminSerializer(serializers.ModelSerializer):
         return email
 
     def validate(self, attrs: dict) -> dict:
+        self._reject_own_role_or_status_change(attrs)
         # كلمة المرور التي يضعها المدير تمر بالمدققات نفسها التي يمر بها
         # التسجيل وتغيير كلمة المرور، وإلا نشأت حسابات إدارية ضعيفة (L2-025)
         password = attrs.get("password")
@@ -57,6 +58,24 @@ class UserAdminSerializer(serializers.ModelSerializer):
             except DjangoValidationError as exc:
                 raise serializers.ValidationError({"password": list(exc.messages)})
         return attrs
+
+    def _reject_own_role_or_status_change(self, attrs: dict) -> None:
+        """المدير لا يغيّر دوره ولا يعطّل نفسه عبر PATCH (L1-014).
+
+        `set-role` يمنع ذلك أصلًا، وPATCH كان طريقًا جانبيًا إليه. بقية
+        التعديلات على الحساب نفسه مسموحة، وإرسال القيمة الحالية دون تغيير
+        لا يُعدّ تعديلًا (النموذج يرسل الحقول كلها).
+        """
+        request = self.context.get("request")
+        if not (self.instance and request and self.instance.pk == request.user.pk):
+            return
+        errors = {}
+        if "role" in attrs and attrs["role"] != self.instance.role:
+            errors["role"] = ["لا يمكنك تغيير دورك بنفسك"]
+        if "is_active" in attrs and attrs["is_active"] != self.instance.is_active:
+            errors["is_active"] = ["لا يمكنك تعطيل حسابك بنفسك"]
+        if errors:
+            raise serializers.ValidationError(errors)
 
     def create(self, validated_data: dict) -> User:
         password = validated_data.pop("password", "") or None

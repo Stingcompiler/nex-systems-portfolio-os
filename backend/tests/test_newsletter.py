@@ -523,3 +523,47 @@ def test_sending_skips_subscriber_who_unsubscribed_after_queueing(audience):
     send_campaign(c.pk)
     assert len(mail.outbox) == 2
     assert not any(m.to == [audience[0].email] for m in mail.outbox)
+
+
+# --------------------------------------------------------------- L1-005
+
+
+def _login_as(client, user):
+    response = client.post(
+        "/api/v1/auth/login/",
+        {"email": user.email, "password": user.raw_password},
+        format="json",
+    )
+    assert response.status_code == 200, response.data
+
+
+def test_unverified_account_cannot_read_or_cancel_someone_elses_subscription(
+    api_client, make_user
+):
+    victim = Subscriber.objects.create(
+        email="victim@example.com", name="الضحية", status=Subscriber.Status.ACTIVE
+    )
+    attacker = make_user(email="victim@example.com", verified=False)
+    _login_as(api_client, attacker)
+    url = "/api/v1/subscribers/me/"
+
+    response = api_client.get(url)
+    assert response.status_code == 200
+    assert response.data["status"] == "none"
+    assert response.data["name"] == ""
+
+    assert api_client.delete(url).status_code == 204
+    victim.refresh_from_db()
+    assert victim.status == Subscriber.Status.ACTIVE
+    assert victim.user_id is None
+
+
+def test_unverified_account_subscribe_goes_through_email_confirmation(api_client, make_user):
+    user = make_user(email="new@example.com", verified=False)
+    _login_as(api_client, user)
+    response = api_client.post("/api/v1/subscribers/me/", {"interests": ["articles"]},
+                               format="json")
+    assert response.status_code == 200
+    s = Subscriber.objects.get(email="new@example.com")
+    assert s.status == Subscriber.Status.PENDING
+    assert s.user_id is None

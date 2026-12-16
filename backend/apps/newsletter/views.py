@@ -191,14 +191,23 @@ class MySubscriptionView(APIView):
     serializer_class = PreferencesSerializer
 
     def _subscriber(self, request):
+        # البريد غير المؤكَّد لا يثبت ملكية العنوان: من يسجّل ببريد غيره كان
+        # يقرأ اشتراكه ويعدّل اهتماماته ويلغيه (L1-005). القاعدة نفسها في
+        # بوابة العميل (crm/views.py).
+        if not request.user.is_email_verified:
+            return None
         return Subscriber.objects.filter(email__iexact=request.user.email).first()
+
+    @staticmethod
+    def _none(request):
+        return Response({"email": request.user.email, "name": "", "language": "ar",
+                         "interests": [], "status": "none"})
 
     @extend_schema(summary="اشتراكي في النشرة", responses={200: PreferencesSerializer})
     def get(self, request):
         subscriber = self._subscriber(request)
         if subscriber is None:
-            return Response({"email": request.user.email, "name": "", "language": "ar",
-                             "interests": [], "status": "none"})
+            return self._none(request)
         if subscriber.user_id != request.user.id:
             subscriber.user = request.user
             subscriber.save(update_fields=["user", "updated_at"])
@@ -210,6 +219,20 @@ class MySubscriptionView(APIView):
         serializer.is_valid(raise_exception=True)
         interests = serializer.validated_data.get("interests")
         keys = [i.key for i in interests] if interests is not None else None
+
+        if not request.user.is_email_verified:
+            # كنموذج الاشتراك العام تمامًا: تأكيد بالبريد، بلا ربط بالحساب
+            # ولا كشف لحالة اشتراك قائم
+            services.subscribe(
+                email=request.user.email,
+                name=request.user.full_name,
+                language=serializer.validated_data.get("language", request.user.preferred_language),
+                interests=keys or [],
+                source=Subscriber.Source.MEMBER_AREA,
+                ip=get_client_ip(request),
+            )
+            return self._none(request)
+
         subscriber = self._subscriber(request)
 
         if subscriber is None or subscriber.status != Subscriber.Status.ACTIVE:

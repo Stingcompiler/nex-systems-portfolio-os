@@ -20,7 +20,7 @@ export const VARIANTS: Record<Variant, string> = {
   // [بند 14] خلفية هادئة من رمز صريح بدل primary/10
   outline: 'border border-primary/40 text-primary hover:bg-primary-soft hover:border-primary/60',
   ghost: 'text-foreground hover:bg-surface-hover',
-  danger: 'bg-danger text-white hover:brightness-110',
+  danger: 'bg-danger text-danger-foreground hover:brightness-110',
 };
 
 export const SIZES: Record<Size, string> = {

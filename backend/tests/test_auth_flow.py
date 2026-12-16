@@ -462,3 +462,32 @@ def test_invalid_bearer_header_is_still_rejected(api_client):
         "/api/v1/services/", HTTP_AUTHORIZATION="Bearer not-a-valid-jwt"
     )
     assert response.status_code == 401
+
+
+# --------------------------------------------------------------- L1-012
+
+
+def test_token_claim_succeeds_only_once(make_user):
+    from apps.accounts.models import PasswordResetToken
+
+    user = make_user(email="claim@example.com")
+    token = PasswordResetToken.issue(user, hours=1)
+    stale_copy = PasswordResetToken.objects.get(pk=token.pk)  # طلب ثانٍ قرأ الرمز قبل الاستهلاك
+
+    assert token.claim() is True
+    assert stale_copy.is_valid  # النسخة القديمة لا تعرف بعد أنه استُهلك
+    assert stale_copy.claim() is False
+
+
+def test_expired_token_cannot_be_claimed(make_user):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.accounts.models import EmailVerificationToken
+
+    user = make_user(email="old@example.com", verified=False)
+    token = EmailVerificationToken.issue(user, hours=1)
+    token.expires_at = timezone.now() - timedelta(minutes=1)
+    token.save(update_fields=["expires_at"])
+    assert token.claim() is False

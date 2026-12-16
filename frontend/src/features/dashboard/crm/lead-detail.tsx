@@ -189,7 +189,7 @@ export function LeadDetailDrawer({ leadId, onClose }: { leadId: number; onClose:
                 type="button"
                 onClick={() => convert.mutate()}
                 disabled={convert.isPending}
-                className="inline-flex min-h-11 items-center gap-2 rounded bg-success px-4 text-sm font-medium text-white disabled:opacity-60"
+                className="inline-flex min-h-11 items-center gap-2 rounded bg-success px-4 text-sm font-medium text-success-foreground disabled:opacity-60"
               >
                 <UserCheck className="size-4" aria-hidden="true" />
                 تحويل إلى عميل

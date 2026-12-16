@@ -1,7 +1,7 @@
 'use client';
 
 import { Languages } from 'lucide-react';
-import { useLocale, useTranslations } from 'next-intl';
+import { useLocale } from 'next-intl';
 import { useTransition } from 'react';
 
 import { localeSwitchHref } from '@/lib/i18n/locale-href';
@@ -13,7 +13,6 @@ import type { Locale } from '@/lib/i18n/routing';
  * التخزين يتولاه next-intl عبر كوكي NEXT_LOCALE.
  */
 export function LocaleSwitcher({ compact = false }: { compact?: boolean }) {
-  const t = useTranslations('common');
   const locale = useLocale() as Locale;
   const pathname = usePathname();
   const router = useRouter();
@@ -33,6 +32,9 @@ export function LocaleSwitcher({ compact = false }: { compact?: boolean }) {
 
   // اسم اللغة الهدف بلغتها — الأيقونة وحدها لا تقول إلى أي لغة سيتحوّل الموقع
   const targetName = target === 'ar' ? 'العربية' : 'English';
+  // الزر كله بـ lang الهدف، فالاسم المتاح بلغة الهدف كاملًا — «اللغة»
+  // بلغة الصفحة مع اسم بلغة أخرى كان يُنطق بلغة خاطئة نصفه
+  const targetLabel = target === 'ar' ? 'اللغة: العربية' : 'Language: English';
 
   return (
     <button
@@ -40,7 +42,7 @@ export function LocaleSwitcher({ compact = false }: { compact?: boolean }) {
       onClick={switchLocale}
       disabled={isPending}
       lang={target}
-      aria-label={`${t('language')}: ${targetName}`}
+      aria-label={targetLabel}
       title={targetName}
       className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-muted transition-colors duration-fast hover:bg-surface-hover hover:text-foreground disabled:opacity-60"
     >

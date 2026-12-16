@@ -58,7 +58,7 @@ python run.py dev
 
 | الأمر | الوظيفة |
 |---|---|
-| `python run.py check` | فحوصات Django · الترحيلات المعلّقة · 143 اختبارًا · مخطط OpenAPI · أنواع الواجهة |
+| `python run.py check` | فحوصات Django · الترحيلات المعلّقة · اختبارات الخلفية (480 حتى 2026-12-16) · مخطط OpenAPI · أنواع الواجهة |
 | `python run.py build` | بناء الإنتاج (يشغّل الـ API مؤقتًا إن لزم) |
 | `python run.py serve` | تشغيل نسخة الإنتاج محليًا |
 | `python run.py test` | اختبارات الخلفية وحدها |
@@ -74,7 +74,7 @@ python run.py dev
 | `/django-admin/` | لوحة Django (للطوارئ) |
 | `/media/` · `/static/` | ملفات على القرص |
 
-المتصفح لا يعرف عنوان Django إطلاقًا: لا CORS، ولا نطاق فرعي، والكوكيز HttpOnly تعمل بـ `SameSite=Lax`. في الإنتاج يقوم Nginx بنفس التوزيع، فسلوك التطوير مطابق للإنتاج.
+المتصفح لا يعرف عنوان Django إطلاقًا: لا CORS، ولا نطاق فرعي، والكوكيز HttpOnly تعمل بـ `SameSite=Lax`. في الإنتاج يقوم Next.js داخل الحاوية بنفس التوزيع خلف Caddy، فسلوك التطوير مطابق للإنتاج.
 
 ### الإعدادات
 
@@ -82,7 +82,9 @@ python run.py dev
 
 ### النشر
 
-انظر [deploy/README.md](deploy/README.md) — وحدة `systemd` واحدة، وكتلة Nginx واحدة، وسكربت نشر واحد.
+الإنتاج الحالي: صورة Docker واحدة (`Dockerfile` و`start.sh`) على VPS خلف Caddy، تُبنى في GitHub Actions وتُنشر آليًا بعد نجاح الاختبارات مع كل دمج في `main`. الخطوات في [deploy/vps/README.md](deploy/vps/README.md).
+
+مسار Nginx وsystemd القديم في [deploy/README.md](deploy/README.md) لم يعد المعتمد، وقد لا يعمل كما هو (انظر L6-009 في `docs/review/REVIEW_REPORT.md`).
 
 ## التقنيات
 
@@ -95,9 +97,9 @@ python run.py dev
 | الحالة | Context API (مصادقة/لغة/ثيم) · TanStack Query (لوحة التحكم) |
 | الشبكة | Axios |
 | الترجمة | next-intl + حقول `_ar/_en` في قاعدة البيانات |
-| الأيقونات والحركة | lucide-react · framer-motion |
+| الأيقونات والحركة | lucide-react · حركات CSS (Tailwind) |
 
-بلا Docker — تشغيل محلي مباشر، ونشر تقليدي على VPS.
+التطوير المحلي بلا Docker، والإنتاج صورة Docker واحدة على VPS.
 
 ## الوثائق
 

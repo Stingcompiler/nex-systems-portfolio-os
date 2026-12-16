@@ -3,7 +3,7 @@ from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import SAFE_METHODS, AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -21,7 +21,7 @@ from apps.blog.serializers import (
 )
 from apps.core.audit import log_action
 from apps.core.models.system import AuditLog
-from apps.core.throttling import AnonWriteThrottle
+from apps.core.throttling import BeaconThrottle
 from apps.core.viewsets import PublicContentViewSet
 
 _LANG_PARAM = OpenApiParameter(
@@ -50,7 +50,11 @@ class PostViewSet(PublicContentViewSet):
 
     def get_queryset(self):
         queryset = super().get_queryset()
-        if self.action in ("list", "retrieve") and not self._sees_unpublished():
+        # كل قراءة والحفظ يمران بالفلتر، لا list/retrieve وحدهما: `latest`
+        # و`popular` كانا يُرجعان المسودات للزوار، والعضو يحفظ مسودة بالـslug (L1-001)
+        method = getattr(self.request, "method", "GET")
+        reads = method in SAFE_METHODS or self.action == "toggle_save"
+        if reads and not self._sees_unpublished():
             queryset = queryset.filter(
                 status=Post.Status.PUBLISHED, published_at__lte=timezone.now()
             )
@@ -117,7 +121,13 @@ class PostViewSet(PublicContentViewSet):
     @action(detail=False, methods=["get"], url_path="saved",
             permission_classes=[IsAuthenticated])
     def saved(self, request):
-        saved = SavedPost.objects.filter(user=request.user).select_related(
+        saved = SavedPost.objects.filter(user=request.user)
+        if not self._sees_unpublished():
+            # مقال حُفظ ثم أُعيد إلى مسودة لا يُعرض محتواه (L1-001)
+            saved = saved.filter(
+                post__status=Post.Status.PUBLISHED, post__published_at__lte=timezone.now()
+            )
+        saved = saved.select_related(
             "post", "post__category", "post__cover_image"
         ).prefetch_related("post__tags")
         page = self.paginate_queryset(saved)
@@ -177,7 +187,7 @@ class PostViewBeaconView(APIView):
 
     permission_classes = [AllowAny]
     authentication_classes = []
-    throttle_classes = [AnonWriteThrottle]
+    throttle_classes = [BeaconThrottle]
     serializer_class = ViewBeaconSerializer
 
     @extend_schema(summary="تسجيل مشاهدة مقال", request=ViewBeaconSerializer,

@@ -65,11 +65,33 @@ export function CommentForm({
     );
   }
 
+  const key = parentId ?? 'root';
+  // الحقول الظاهرة في النموذج: أخطاء غيرها (non_field_errors، post، parent…)
+  // لا مكان لها تحت حقل، فتظهر في الشريط العام بدل أن يُرفض التعليق بصمت
+  const shownFields = member ? ['content'] : ['guest_name', 'guest_email', 'content'];
+  const hiddenErrors = error
+    ? Object.entries(error.errors)
+        .filter(([field]) => !shownFields.includes(field))
+        .flatMap(([, messages]) => messages)
+    : [];
+  const showBanner =
+    error !== null && (!Object.keys(error.errors).length || hiddenErrors.length > 0);
+  const nameError = error ? fieldError(error, 'guest_name') : undefined;
+  const emailError = error ? fieldError(error, 'guest_email') : undefined;
+  const contentError = error ? fieldError(error, 'content') : undefined;
+
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-3">
-      {error && !Object.keys(error.errors).length ? (
+      {showBanner && error ? (
         <div role="alert" className="rounded border border-danger/40 bg-danger-soft p-3 text-sm">
           {error.detail}
+          {hiddenErrors.length ? (
+            <ul className="mt-1 list-disc ps-5">
+              {hiddenErrors.map((message) => (
+                <li key={message}>{message}</li>
+              ))}
+            </ul>
+          ) : null}
         </div>
       ) : null}
 
@@ -87,34 +109,42 @@ export function CommentForm({
       {!member ? (
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label htmlFor={`cn-${parentId ?? 'root'}`} className="mb-1 block text-sm">
+            <label htmlFor={`cn-${key}`} className="mb-1 block text-sm">
               {t('name')}
             </label>
             <input
-              id={`cn-${parentId ?? 'root'}`}
+              id={`cn-${key}`}
               type="text"
               value={guestName}
               onChange={(event) => setGuestName(event.target.value)}
+              aria-invalid={nameError ? true : undefined}
+              aria-describedby={nameError ? `cn-${key}-error` : undefined}
               className={fieldClass()}
             />
-            {error && fieldError(error, 'guest_name') ? (
-              <p className="mt-1 text-xs text-danger">{fieldError(error, 'guest_name')}</p>
+            {nameError ? (
+              <p id={`cn-${key}-error`} className="mt-1 text-xs text-danger">
+                {nameError}
+              </p>
             ) : null}
           </div>
           <div>
-            <label htmlFor={`ce-${parentId ?? 'root'}`} className="mb-1 block text-sm">
+            <label htmlFor={`ce-${key}`} className="mb-1 block text-sm">
               {t('email')}
             </label>
             <input
-              id={`ce-${parentId ?? 'root'}`}
+              id={`ce-${key}`}
               type="email"
               dir="ltr"
               value={guestEmail}
               onChange={(event) => setGuestEmail(event.target.value)}
+              aria-invalid={emailError ? true : undefined}
+              aria-describedby={emailError ? `ce-${key}-error` : undefined}
               className={fieldClass({ className: 'text-start' })}
             />
-            {error && fieldError(error, 'guest_email') ? (
-              <p className="mt-1 text-xs text-danger">{fieldError(error, 'guest_email')}</p>
+            {emailError ? (
+              <p id={`ce-${key}-error`} className="mt-1 text-xs text-danger">
+                {emailError}
+              </p>
             ) : null}
           </div>
         </div>
@@ -122,20 +152,26 @@ export function CommentForm({
 
       <div>
         {!compact ? (
-          <label htmlFor={`cc-${parentId ?? 'root'}`} className="mb-1 block text-sm">
+          <label htmlFor={`cc-${key}`} className="mb-1 block text-sm">
             {t('yourComment')}
           </label>
         ) : null}
         <textarea
-          id={`cc-${parentId ?? 'root'}`}
+          id={`cc-${key}`}
           rows={compact ? 2 : 3}
           value={content}
           onChange={(event) => setContent(event.target.value)}
           placeholder={t('placeholder')}
+          // نموذج الرد المضغوط بلا تسمية ظاهرة — العنصر النائب ليس اسمًا متاحًا
+          aria-label={compact ? t('yourComment') : undefined}
+          aria-invalid={contentError ? true : undefined}
+          aria-describedby={contentError ? `cc-${key}-error` : undefined}
           className={fieldClass({ multiline: true, className: 'min-h-20' })}
         />
-        {error && fieldError(error, 'content') ? (
-          <p className="mt-1 text-xs text-danger">{fieldError(error, 'content')}</p>
+        {contentError ? (
+          <p id={`cc-${key}-error`} className="mt-1 text-xs text-danger">
+            {contentError}
+          </p>
         ) : null}
       </div>
 

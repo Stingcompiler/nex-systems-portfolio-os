@@ -1,7 +1,11 @@
 'use client';
 
 import { ExternalLink, LoaderCircle, Save, X } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState, type FocusEvent, type FormEvent } from 'react';
+
+import { Button } from '@/components/ui/button';
+import { ErrorState } from '@/components/ui/states';
 
 import { ListSkeleton } from '@/features/dashboard/list-skeleton';
 import { useToast } from '@/contexts/ToastContext';
@@ -57,7 +61,17 @@ export function ResourceForm({
   onClose: () => void;
 }) {
   const isEditing = itemId !== null && itemId !== undefined;
-  const { data: item, isLoading } = useResourceItem(config, open && isEditing ? itemId : null);
+  const {
+    data: item,
+    isLoading,
+    isError: itemFailed,
+    error: itemError,
+    refetch: refetchItem,
+  } = useResourceItem(config, open && isEditing ? itemId : null);
+  // عند التعديل لا يُعرض النموذج ولا يُحفظ قبل وصول العنصر: الحقول الفارغة
+  // كانت تُرسل كاملة فتمسح بيانات السجل
+  const itemReady = !isEditing || Boolean(item);
+  const t = useTranslations('dashboard');
   const { create, update } = useResourceMutations(config);
   const toast = useToast();
 
@@ -204,6 +218,7 @@ export function ResourceForm({
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
+    if (!itemReady) return;
     const missing = missingRequired();
     if (Object.keys(missing).length) {
       setErrors(missing);
@@ -322,7 +337,18 @@ export function ResourceForm({
         ) : null}
 
         <div ref={bodyRef} onBlur={onFieldBlur} className="flex-1 overflow-y-auto p-4">
-          {isLoading ? (
+          {isEditing && itemFailed && !item ? (
+            <ErrorState
+              bare
+              title={t('states.errorTitle')}
+              body={toApiError(itemError).detail}
+              action={
+                <Button type="button" variant="secondary" onClick={() => refetchItem()}>
+                  {t('actions.retry')}
+                </Button>
+              }
+            />
+          ) : isLoading || !itemReady ? (
             <ListSkeleton />
           ) : (
             <FieldMarkContext.Provider value={markMode}>
@@ -387,7 +413,7 @@ export function ResourceForm({
           </button>
           <button
             type="submit"
-            disabled={saving}
+            disabled={saving || !itemReady}
             className="inline-flex min-h-11 items-center gap-2 rounded bg-primary px-5 text-sm font-medium text-primary-foreground disabled:opacity-60"
           >
             {saving ? (

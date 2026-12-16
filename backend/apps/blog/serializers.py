@@ -80,13 +80,18 @@ class PostDetailSerializer(PostListSerializer):
 
     def get_related_posts(self, post) -> list:
         # الصريحة أولًا، ثم اقتراح تلقائي بالتصنيف عند غيابها
-        explicit = post.related_posts.filter(status="published")[:3]
+        # الحقول التي يعرضها PostListSerializer تُجلب مع الاستعلام نفسه (L5-004)
+        explicit = post.related_posts.filter(status="published").select_related(
+            "category", "author", "cover_image"
+        ).prefetch_related("tags")[:3]
         if explicit:
             return PostListSerializer(explicit, many=True, context=self.context).data
 
         suggested = (
             Post.objects.filter(status="published", category=post.category)
             .exclude(pk=post.pk)
+            .select_related("category", "author", "cover_image")
+            .prefetch_related("tags")
             .order_by("-published_at")[:3]
         )
         return PostListSerializer(suggested, many=True, context=self.context).data

@@ -19,6 +19,8 @@ PAIRS = [
     ("text-secondary", "surface", 4.5, "التسميات"),
     ("primary", "surface", 4.5, "الروابط ولون العلامة"),
     ("primary-foreground", "primary", 4.5, "نص الزر الرئيسي"),
+    ("danger-foreground", "danger", 4.5, "نص زر الخطر"),
+    ("success-foreground", "success", 4.5, "نص زر النجاح"),
     ("primary", "primary-soft", 4.5, "العنصر النشط"),
     ("success", "success-soft", 4.5, "شارة النجاح"),
     ("warning", "warning-soft", 4.5, "شارة التحذير"),

@@ -9,7 +9,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 from django.utils import timezone
 from django_q.tasks import async_task
 
@@ -188,9 +188,16 @@ def update_preferences(
 
 
 def purge_stale_pending() -> int:
+    """يحذف من لم يؤكد خلال المهلة منذ آخر رسالة تأكيد أُرسلت إليه.
+
+    العمر يُحسب من `confirm_sent_at` لا `created_at`: مشترك قديم ألغى ثم عاد
+    يصبح معلّقًا بسجل عمره أشهر، فكان يُحذف في الليلة نفسها قبل أن يفتح رابط
+    تأكيده الصالح (L2-008). `created_at` يبقى احتياطًا لسجل بلا تاريخ إرسال.
+    """
     cutoff = timezone.now() - timedelta(days=STALE_PENDING_DAYS)
     deleted, _ = Subscriber.objects.filter(
-        status=Subscriber.Status.PENDING, created_at__lt=cutoff
+        Q(confirm_sent_at__lt=cutoff) | Q(confirm_sent_at__isnull=True, created_at__lt=cutoff),
+        status=Subscriber.Status.PENDING,
     ).delete()
     return deleted
 

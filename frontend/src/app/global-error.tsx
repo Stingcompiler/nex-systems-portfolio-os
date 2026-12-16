@@ -36,10 +36,10 @@ export default function GlobalError({
             ⚠️
           </p>
           <h1 style={{ fontSize: '1.375rem', margin: '0 0 8px' }}>حدث خطأ غير متوقع</h1>
-          <p style={{ color: '#5b6b7f', lineHeight: 1.9, margin: '0 0 6px' }}>
+          <p style={{ color: '#4c596a', lineHeight: 1.9, margin: '0 0 6px' }}>
             جرّب إعادة تحميل الصفحة — غالبًا يكون الخلل مؤقتًا.
           </p>
-          <p style={{ color: '#5b6b7f', fontSize: '0.875rem', margin: '0 0 24px' }} lang="en" dir="ltr">
+          <p style={{ color: '#4c596a', fontSize: '0.875rem', margin: '0 0 24px' }} lang="en" dir="ltr">
             Something went wrong. Reloading usually fixes it.
           </p>
           <button

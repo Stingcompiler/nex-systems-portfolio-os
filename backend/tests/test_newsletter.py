@@ -169,6 +169,30 @@ def test_stale_pending_are_purged():
     assert Subscriber.objects.filter(email="recent@example.com").exists()
 
 
+def test_resubscriber_awaiting_confirmation_is_not_purged():
+    """L2-008: من ألغى قديمًا ثم عاد يُمنح مهلة التأكيد كاملة."""
+    old = Subscriber.objects.create(email="back@example.com",
+                                    status=Subscriber.Status.UNSUBSCRIBED)
+    Subscriber.objects.filter(pk=old.pk).update(created_at=timezone.now() - timedelta(days=200))
+    services.subscribe(email="back@example.com")
+    old.refresh_from_db()
+    assert old.status == Subscriber.Status.PENDING
+
+    assert services.purge_stale_pending() == 0
+    assert Subscriber.objects.filter(email="back@example.com").exists()
+
+
+def test_pending_whose_last_confirmation_is_old_is_purged():
+    s = Subscriber.objects.create(email="late@example.com")
+    s.issue_confirm_token()
+    s.save()
+    Subscriber.objects.filter(pk=s.pk).update(
+        created_at=timezone.now() - timedelta(days=30),
+        confirm_sent_at=timezone.now() - timedelta(days=8),
+    )
+    assert services.purge_stale_pending() == 1
+
+
 # --------------------------------------------------------------- الإلغاء والتفضيلات
 
 
@@ -523,3 +547,57 @@ def test_sending_skips_subscriber_who_unsubscribed_after_queueing(audience):
     send_campaign(c.pk)
     assert len(mail.outbox) == 2
     assert not any(m.to == [audience[0].email] for m in mail.outbox)
+
+
+# --------------------------------------------------------------- L1-005
+
+
+def _login_as(client, user):
+    response = client.post(
+        "/api/v1/auth/login/",
+        {"email": user.email, "password": user.raw_password},
+        format="json",
+    )
+    assert response.status_code == 200, response.data
+
+
+def test_unverified_account_cannot_read_or_cancel_someone_elses_subscription(
+    api_client, make_user
+):
+    victim = Subscriber.objects.create(
+        email="victim@example.com", name="الضحية", status=Subscriber.Status.ACTIVE
+    )
+    attacker = make_user(email="victim@example.com", verified=False)
+    _login_as(api_client, attacker)
+    url = "/api/v1/subscribers/me/"
+
+    response = api_client.get(url)
+    assert response.status_code == 200
+    assert response.data["status"] == "none"
+    assert response.data["name"] == ""
+
+    assert api_client.delete(url).status_code == 204
+    victim.refresh_from_db()
+    assert victim.status == Subscriber.Status.ACTIVE
+    assert victim.user_id is None
+
+
+def test_unverified_account_subscribe_goes_through_email_confirmation(api_client, make_user):
+    user = make_user(email="new@example.com", verified=False)
+    _login_as(api_client, user)
+    response = api_client.post("/api/v1/subscribers/me/", {"interests": ["articles"]},
+                               format="json")
+    assert response.status_code == 200
+    s = Subscriber.objects.get(email="new@example.com")
+    assert s.status == Subscriber.Status.PENDING
+    assert s.user_id is None
+
+
+def test_subscriber_export_has_one_bom_and_escapes_formulas(marketing_client):
+    """L3-009 وL1-011: BOM واحد، والاسم القادم من نموذج عام لا يُنفَّذ صيغة."""
+    s = _active("x@example.com", "ar", ("articles",))
+    s.name = "=cmd|' /C calc'!A0"
+    s.save()
+    text = marketing_client.get("/api/v1/subscribers/export/").content.decode("utf-8")
+    assert text.count("\ufeff") == 1 and text.startswith("\ufeff")
+    assert "'=cmd" in text

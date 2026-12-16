@@ -13,10 +13,6 @@ on:
     branches: [main]
   workflow_dispatch:
 
-concurrency:
-  group: image-${{ github.ref }}
-  cancel-in-progress: true
-
 permissions:
   contents: read
   packages: write
@@ -25,7 +21,50 @@ env:
   IMAGE: ghcr.io/stingcompiler/nex-systems-portfolio-os
 
 jobs:
+  # بوابة الجودة (L2-002): لا تُبنى صورة ولا تُنشر قبل أن تمر الاختبارات
+  # والفحوص نفسها التي تُشغَّل محليًا. فشلها يوقف البناء فيبقى الإنتاج كما هو.
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/requirements/*.txt
+
+      - name: Backend tests, Django checks and missing migrations
+        working-directory: backend
+        run: |
+          pip install -r requirements/dev.txt
+          python -m pytest -q
+          DJANGO_SETTINGS_MODULE=config.settings.test python manage.py check
+          DJANGO_SETTINGS_MODULE=config.settings.test python manage.py makemigrations --check --dry-run
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Frontend types, tests and UI checks
+        working-directory: frontend
+        run: |
+          npm ci
+          npx tsc --noEmit
+          npm test
+          npm run -s lint:ui
+          node scripts/check-type.mjs
+
   build:
+    needs: test
+    # الإلغاء عند دمج أحدث على مستوى job البناء وحده (L6-005): على مستوى
+    # الـworkflow كان يلغي التشغيل كله، بما فيه نشرًا جاريًا عبر SSH
+    concurrency:
+      group: image-${{ github.ref }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

@@ -266,3 +266,25 @@ def test_products_counts_page_views_and_demo_requests(api_client, seeded, make_u
 def test_products_requires_analytics_permission(api_client, seeded, make_user):
     _login(api_client, make_user(email="e@example.com", role="editor"))
     assert api_client.get("/api/v1/analytics/products/").status_code == 403
+
+
+def test_page_view_beacons_do_not_use_up_the_contact_form_limit(api_client):
+    """L3-001: الإشارة والنماذج كانت تتقاسم عدّاد anon_write (20 في الساعة لكل IP)."""
+    for i in range(25):
+        api_client.post(BEACON, {"path": f"/ar/page-{i}", "locale": "ar"}, format="json")
+    response = api_client.post(
+        "/api/v1/contact-messages/submit/",
+        {"name": "زائر", "email": "visitor@example.com",
+         "message": "أرغب في الاستفسار عن خدماتكم"},
+        format="json",
+    )
+    assert response.status_code == 201, response.data
+
+
+def test_beacon_keeps_its_own_hourly_limit(api_client):
+    codes = [
+        api_client.post(BEACON, {"path": f"/ar/p-{i}", "locale": "ar"}, format="json").status_code
+        for i in range(21)
+    ]
+    assert codes[:20] == [202] * 20
+    assert codes[20] == 429

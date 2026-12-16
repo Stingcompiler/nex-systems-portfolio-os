@@ -9,3 +9,10 @@ backend/db.sqlite3
 **/__pycache__
 *.zip
 deploy/vps/.env
+# الأسرار لا تدخل الصورة أبدًا (L6-006): `COPY . .` كان ينسخ .env الجذري إن
+# وُجد عند بناء محلي، والإعدادات تقرؤه إن وجدته
+.env
+.env.*
+!.env.example
+frontend/.env*
+backend/db.sqlite3-*

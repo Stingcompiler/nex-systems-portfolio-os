@@ -3,6 +3,7 @@
 from django.db.models import Q
 from django.utils import timezone
 from rest_framework import viewsets
+from rest_framework.permissions import SAFE_METHODS
 
 from apps.core.filters import NormalizedSearchFilter
 from apps.core.mixins import AuditLogMixin, DualSerializerMixin
@@ -60,8 +61,14 @@ class PublicContentViewSet(DualSerializerMixin, AuditLogMixin, viewsets.ModelVie
         return queryset
 
     def _sees_unpublished(self) -> bool:
-        """المسودات تظهر فقط لمن يملك صلاحية تعديل النموذج."""
-        if self.action not in ("list", "retrieve"):
+        """المسودات تظهر فقط لمن يملك صلاحية تعديل النموذج.
+
+        كل قراءة (GET/HEAD) تمر بالفحص، لا list وretrieve وحدهما: الإجراءات
+        المخصصة مثل `featured` كانت تُرجع المسودات لأي زائر (L1-001).
+        طلبات الكتابة تحميها صلاحيات `PublicReadWriteProtected`.
+        """
+        request = getattr(self, "request", None)
+        if request is not None and request.method not in SAFE_METHODS:
             return True
 
         user = getattr(self.request, "user", None)

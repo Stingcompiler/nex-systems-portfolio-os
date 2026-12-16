@@ -23,7 +23,8 @@ interface NotificationItem {
   created_at: string;
 }
 
-const RELATIVE = new Intl.RelativeTimeFormat('ar', { numeric: 'auto' });
+// أرقام لاتينية كبقية اللوحة؛ أنواع TS لا تعرف numberingSystem هنا فيُمرَّر في وسم اللغة
+const RELATIVE = new Intl.RelativeTimeFormat('ar-u-nu-latn', { numeric: 'auto' });
 
 /** «قبل 7 أيام» و«أمس» بصيغها الصحيحة — النصوص الثابتة كانت تكتب «قبل 7 يوم». */
 function relativeTime(iso: string): string {
@@ -35,7 +36,12 @@ function relativeTime(iso: string): string {
   if (Math.abs(hours) < 24) return RELATIVE.format(hours, 'hour');
   const days = Math.round(hours / 24);
   if (Math.abs(days) < 30) return RELATIVE.format(days, 'day');
-  return new Date(iso).toLocaleDateString('ar', { day: 'numeric', month: 'long', year: 'numeric' });
+  return new Date(iso).toLocaleDateString('ar', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    numberingSystem: 'latn',
+  });
 }
 
 /** مجموعة الإشعار بحسب يومه بالتوقيت المحلي. */

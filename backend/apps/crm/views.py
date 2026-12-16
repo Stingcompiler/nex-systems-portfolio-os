@@ -1,6 +1,6 @@
 import csv
 
-from django.db.models import Count, Q
+from django.db.models import Count, Prefetch, Q
 from django.http import HttpResponse
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
@@ -16,6 +16,7 @@ from apps.core.mixins import AuditLogMixin
 from apps.core.models.system import AuditLog
 from apps.core.pagination import LargePagination, StandardPagination
 from apps.core.throttling import AnonWriteThrottle, TrackLookupThrottle
+from apps.core.utils.spreadsheet import csv_safe
 from apps.crm import tracking
 from apps.crm.enums import CLOSED_LEAD_STATUSES, ContactStatus, LeadStatus, RequestStatus
 from apps.crm.models import (
@@ -54,6 +55,7 @@ from apps.crm.serializers import (
 from apps.crm.services import convert_lead_to_client
 
 # --------------------------------------------------------------- عام
+
 
 
 class ContactMessageCreateView(APIView):
@@ -298,8 +300,10 @@ class CrmBaseViewSet(AuditLogMixin, viewsets.ModelViewSet):
     partial_update=extend_schema(summary="تحديث حالة الطلب"),
 )
 class ProjectRequestViewSet(ClientReplyMixin, CrmBaseViewSet):
-    queryset = ProjectRequest.objects.select_related("lead", "assigned_to").prefetch_related(
-        "attachments"
+    queryset = ProjectRequest.objects.select_related(
+        "lead", "assigned_to", "service"
+    ).prefetch_related(
+        "attachments", Prefetch("replies", queryset=ClientReply.objects.select_related("author"))
     )
     reply_target_field = "request"
     serializer_class = ProjectRequestAdminSerializer
@@ -336,7 +340,9 @@ class ProjectRequestViewSet(ClientReplyMixin, CrmBaseViewSet):
     partial_update=extend_schema(summary="تحديث حالة الرسالة"),
 )
 class ContactMessageViewSet(ClientReplyMixin, CrmBaseViewSet):
-    queryset = ContactMessage.objects.select_related("lead").all()
+    queryset = ContactMessage.objects.select_related("lead").prefetch_related(
+        Prefetch("replies", queryset=ClientReply.objects.select_related("author"))
+    )
     reply_target_field = "message"
 
     def after_reply(self, target) -> None:
@@ -364,7 +370,7 @@ KANBAN_COLUMN_LIMIT = 50
     destroy=extend_schema(summary="حذف عميل محتمل"),
 )
 class LeadViewSet(CrmBaseViewSet):
-    queryset = Lead.objects.select_related("owner").prefetch_related("services")
+    queryset = Lead.objects.select_related("owner", "client").prefetch_related("services")
     filterset_fields = ["status", "priority", "source", "owner", "country"]
     search_fields = ["name", "company", "email", "phone"]
     ordering_fields = ["created_at", "next_follow_up_at", "last_contact_at"]
@@ -459,7 +465,9 @@ class LeadViewSet(CrmBaseViewSet):
             )
 
         leads = self.filter_queryset(self.get_queryset())
-        response = HttpResponse(content_type="text/csv; charset=utf-8-sig")
+        # charset utf-8 لا utf-8-sig: الأخير يرمّز كل write() منفصلًا فيضع BOM
+        # في بداية كل سطر لا الملف وحده (L3-009). الـ BOM الواحد يُكتب أدناه.
+        response = HttpResponse(content_type="text/csv; charset=utf-8")
         response["Content-Disposition"] = (
             f'attachment; filename="leads-{timezone.localdate()}.csv"'
         )
@@ -471,12 +479,12 @@ class LeadViewSet(CrmBaseViewSet):
             "المصدر", "الحالة", "الأولوية", "الميزانية", "تاريخ الإنشاء",
         ])
         for lead in leads:
-            writer.writerow([
+            writer.writerow([csv_safe(value) for value in (
                 lead.name, lead.company, lead.email, lead.phone, lead.country,
                 lead.get_source_display(), lead.get_status_display(),
                 lead.get_priority_display(), lead.expected_budget,
                 lead.created_at.strftime("%Y-%m-%d"),
-            ])
+            )])
 
         log_action(AuditLog.Action.EXPORT, request=request, model_name="Lead",
                    object_repr=f"{leads.count()} عميل محتمل")

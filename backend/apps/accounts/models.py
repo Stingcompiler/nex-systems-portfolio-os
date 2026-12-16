@@ -138,6 +138,20 @@ class BaseToken(TimeStampedModel):
         self.used_at = timezone.now()
         self.save(update_fields=["used_at", "updated_at"])
 
+    def claim(self) -> bool:
+        """يستهلك الرمز ذريًا: True لطلب واحد فقط حتى لو وصل طلبان معًا.
+
+        `is_valid` ثم `consume` كانا فحصًا ثم كتابة، فينجح طلبان متوازيان
+        بالرمز نفسه (L1-012). التحديث المشروط يحسم السباق في قاعدة البيانات.
+        """
+        now = timezone.now()
+        claimed = type(self).objects.filter(
+            pk=self.pk, used_at__isnull=True, expires_at__gt=now
+        ).update(used_at=now, updated_at=now)
+        if claimed:
+            self.used_at = now
+        return claimed == 1
+
     @classmethod
     def issue(cls, user, hours: int, ip: str | None = None):
         """يبطل الرموز السابقة غير المستخدمة ثم يصدر رمزًا جديدًا."""

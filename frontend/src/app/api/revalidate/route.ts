@@ -1,5 +1,16 @@
+import { timingSafeEqual } from 'node:crypto';
+
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { NextResponse, type NextRequest } from 'next/server';
+
+/** مقارنة بزمن ثابت: `!==` يتوقف عند أول حرف مختلف فيسرّب طول التطابق. */
+function secretMatches(given: string | null, expected: string): boolean {
+  if (given === null) return false;
+  const a = Buffer.from(given);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
 
 /**
  * يستقبل إشارة الإبطال من Django عند تعديل المحتوى من لوحة التحكم.
@@ -12,7 +23,7 @@ export async function POST(request: NextRequest) {
   const secret = request.headers.get('X-Revalidate-Secret');
   const expected = process.env.REVALIDATE_SECRET;
 
-  if (!expected || secret !== expected) {
+  if (!expected || !secretMatches(secret, expected)) {
     return NextResponse.json(
       { detail: 'غير مصرّح', code: 'unauthorized' },
       { status: 401 },

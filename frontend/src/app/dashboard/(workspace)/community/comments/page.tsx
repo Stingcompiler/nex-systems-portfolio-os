@@ -116,7 +116,7 @@ export default function CommentModerationPage() {
                   <button
                     type="button"
                     onClick={() => act.mutate({ id: comment.id, action: 'approve' })}
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded bg-success px-3 text-xs font-medium text-white"
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded bg-success px-3 text-xs font-medium text-success-foreground"
                   >
                     <Check className="size-3.5" aria-hidden="true" /> اعتماد
                   </button>

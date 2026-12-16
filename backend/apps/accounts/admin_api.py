@@ -1,6 +1,8 @@
 """إدارة المستخدمين والأدوار — للمدير العام وحده."""
 
 from django.contrib.auth.models import Group
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import serializers, viewsets
 from rest_framework.decorators import action
@@ -41,6 +43,20 @@ class UserAdminSerializer(serializers.ModelSerializer):
         if queryset.exists():
             raise serializers.ValidationError("هذا البريد مستخدم بالفعل")
         return email
+
+    def validate(self, attrs: dict) -> dict:
+        # كلمة المرور التي يضعها المدير تمر بالمدققات نفسها التي يمر بها
+        # التسجيل وتغيير كلمة المرور، وإلا نشأت حسابات إدارية ضعيفة (L2-025)
+        password = attrs.get("password")
+        if password:
+            user = self.instance or User(
+                email=attrs.get("email", ""), full_name=attrs.get("full_name", "")
+            )
+            try:
+                validate_password(password, user)
+            except DjangoValidationError as exc:
+                raise serializers.ValidationError({"password": list(exc.messages)})
+        return attrs
 
     def create(self, validated_data: dict) -> User:
         password = validated_data.pop("password", "") or None

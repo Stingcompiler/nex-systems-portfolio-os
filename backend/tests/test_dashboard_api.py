@@ -369,3 +369,71 @@ def test_creating_a_user_does_not_write_the_password_hash_to_the_audit_log(
     entry = AuditLog.objects.filter(action=AuditLog.Action.CREATE).latest("id")
     assert "password" not in entry.changes
     assert entry.changes["email"] == "new@example.com"
+
+
+# --- L2-025: كلمة المرور التي يضعها المدير تمر بـ validate_password ---
+
+
+@pytest.mark.parametrize("weak", ["12345678", "password", "short1!"])
+def test_admin_created_user_rejects_weak_password(api_client, seeded, make_user, weak):
+    from apps.accounts.models import User
+
+    admin = make_user(email="root@example.com", role="super_admin", is_superuser=True)
+    _login(api_client, admin)
+
+    response = api_client.post(
+        USERS_URL,
+        {"full_name": "ضعيف", "email": "weak@example.com", "role": "editor",
+         "password": weak},
+        format="json",
+    )
+    assert response.status_code == 400
+    assert response.data["errors"]["password"]
+    assert not User.objects.filter(email="weak@example.com").exists()
+
+
+def test_admin_password_similar_to_email_is_rejected(api_client, seeded, make_user):
+    admin = make_user(email="root@example.com", role="super_admin", is_superuser=True)
+    _login(api_client, admin)
+
+    response = api_client.post(
+        USERS_URL,
+        {"full_name": "مستخدم", "email": "samiralharbi@example.com", "role": "editor",
+         "password": "samiralharbi"},
+        format="json",
+    )
+    assert response.status_code == 400
+    assert "password" in response.data["errors"]
+
+
+def test_admin_password_reset_on_update_is_validated(api_client, seeded, make_user):
+    admin = make_user(email="root@example.com", role="super_admin", is_superuser=True)
+    target = make_user(email="target@example.com", role="editor")
+    _login(api_client, admin)
+
+    weak = api_client.patch(f"{USERS_URL}{target.id}/", {"password": "12345678"}, format="json")
+    assert weak.status_code == 400
+    assert weak.data["errors"]["password"]
+    target.refresh_from_db()
+    assert target.check_password(target.raw_password)
+
+    strong = api_client.patch(
+        f"{USERS_URL}{target.id}/", {"password": "Fresh!Pass2026x"}, format="json"
+    )
+    assert strong.status_code == 200
+    target.refresh_from_db()
+    assert target.check_password("Fresh!Pass2026x")
+
+
+def test_admin_update_without_password_is_unaffected(api_client, seeded, make_user):
+    admin = make_user(email="root@example.com", role="super_admin", is_superuser=True)
+    target = make_user(email="target@example.com", role="editor")
+    _login(api_client, admin)
+
+    response = api_client.patch(
+        f"{USERS_URL}{target.id}/", {"full_name": "اسم جديد", "password": ""}, format="json"
+    )
+    assert response.status_code == 200
+    target.refresh_from_db()
+    assert target.full_name == "اسم جديد"
+    assert target.check_password(target.raw_password)

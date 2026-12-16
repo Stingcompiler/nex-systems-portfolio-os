@@ -57,7 +57,9 @@ jobs:
         run: |
           npm ci
           npx tsc --noEmit
-          npm test
+          # الملفات بأسمائها لا `npm test` (node --test tests/): Node 24 لا يقبل
+          # مجلدًا وسيطًا ويبحث عنه كوحدة، بخلاف Node 26 محليًا
+          node --test tests/*.test.mjs
           npm run -s lint:ui
           node scripts/check-type.mjs
 

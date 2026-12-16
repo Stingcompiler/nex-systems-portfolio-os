@@ -61,6 +61,9 @@ MODEL_TAGS: dict[str, list[str]] = {
     "Education": ["resume"],
     "Certification": ["resume"],
     "Resource": ["resume"],
+    # نفس وسوم مهمة النشر المجدول (apps.blog.tasks)؛ `posts` يغطي القائمة
+    # والتفاصيل والتصنيفات والوسوم في الواجهة (L2-019)
+    "Post": ["posts", "sections"],
 }
 
 

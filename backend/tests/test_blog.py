@@ -436,3 +436,44 @@ def test_content_manager_can_schedule(api_client, content_manager):
     )
     assert response.status_code == 201
     assert Post.objects.get(slug=response.data["slug"]).status == Post.Status.SCHEDULED
+
+
+# --- L2-019: تعديل المقالات ونشرها يُبطل صفحات Next فورًا ---
+
+def test_post_update_revalidates_blog_pages(api_client, content_manager):
+    from unittest.mock import patch
+
+    post = Post.objects.filter(status=Post.Status.PUBLISHED).first()
+    _login(api_client, content_manager)
+    with patch("apps.core.revalidate.revalidate", return_value=True) as revalidate:
+        response = api_client.patch(
+            f"{POSTS_URL}{post.slug}/", {"title_ar": "عنوان مصحَّح"}, format="json"
+        )
+    assert response.status_code == 200
+    revalidate.assert_called_once_with(["posts", "sections"])
+
+
+def test_publish_action_revalidates_blog_pages(api_client, content_manager):
+    from unittest.mock import patch
+
+    draft = Post.objects.create(
+        title_ar="للنشر", excerpt_ar="ملخص", content_ar="نص", status=Post.Status.DRAFT
+    )
+    _login(api_client, content_manager)
+    with patch("apps.core.revalidate.revalidate", return_value=True) as revalidate:
+        response = api_client.post(f"{POSTS_URL}{draft.slug}/publish/")
+    assert response.status_code == 200
+    revalidate.assert_called_once_with(["posts", "sections"])
+
+
+def test_forbidden_publish_does_not_revalidate(api_client, editor):
+    from unittest.mock import patch
+
+    draft = Post.objects.create(
+        title_ar="للنشر", excerpt_ar="ملخص", content_ar="نص", status=Post.Status.DRAFT
+    )
+    _login(api_client, editor)
+    with patch("apps.core.revalidate.revalidate", return_value=True) as revalidate:
+        response = api_client.post(f"{POSTS_URL}{draft.slug}/publish/")
+    assert response.status_code == 403
+    revalidate.assert_not_called()

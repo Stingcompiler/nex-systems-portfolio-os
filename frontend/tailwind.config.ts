@@ -31,6 +31,7 @@ const config: Config = {
         },
         success: {
           DEFAULT: 'rgb(var(--success) / <alpha-value>)',
+          foreground: 'rgb(var(--success-foreground) / <alpha-value>)',
           soft: 'rgb(var(--success-soft) / <alpha-value>)',
         },
         warning: {
@@ -39,6 +40,7 @@ const config: Config = {
         },
         danger: {
           DEFAULT: 'rgb(var(--danger) / <alpha-value>)',
+          foreground: 'rgb(var(--danger-foreground) / <alpha-value>)',
           soft: 'rgb(var(--danger-soft) / <alpha-value>)',
         },
         ring: 'rgb(var(--ring) / <alpha-value>)',

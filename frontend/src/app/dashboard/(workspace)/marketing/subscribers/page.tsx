@@ -305,7 +305,7 @@ export default function SubscribersPage() {
           </p>
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setConfirmDelete(null)} className="min-h-11 rounded border border-border px-4 text-sm">إلغاء</button>
-            <button type="button" onClick={() => remove.mutate(confirmDelete.id)} className="min-h-11 rounded bg-danger px-4 text-sm font-medium text-white">حذف</button>
+            <button type="button" onClick={() => remove.mutate(confirmDelete.id)} className="min-h-11 rounded bg-danger px-4 text-sm font-medium text-danger-foreground">حذف</button>
           </div>
         </Dialog>
       ) : null}

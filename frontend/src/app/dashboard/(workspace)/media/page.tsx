@@ -730,7 +730,7 @@ function DeleteActions({
         type="button"
         onClick={onConfirm}
         disabled={pending}
-        className="inline-flex min-h-11 items-center gap-2 rounded bg-danger px-4 text-sm font-medium text-white disabled:opacity-60"
+        className="inline-flex min-h-11 items-center gap-2 rounded bg-danger px-4 text-sm font-medium text-danger-foreground disabled:opacity-60"
       >
         {pending ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : null}
         {label}

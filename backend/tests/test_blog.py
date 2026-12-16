@@ -342,3 +342,36 @@ def test_dashboard_filters_posts_by_status(api_client, content_manager):
     response = api_client.get(POSTS_URL, {"status": "in_review", "full": "true"})
     assert response.status_code == 200
     assert [item["slug"] for item in response.data["results"]] == [post.slug]
+
+
+def test_related_posts_query_count_does_not_grow(api_client, blog):
+    """L5-004: المقالات المقترحة تُجلب بحقولها لا باستعلام لكل مقال."""
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    base = Post.objects.get(slug="why-analysis-before-code")
+    tags = list(Tag.objects.all()[:2])
+
+    def add_sibling(i):
+        sibling = Post.objects.create(
+            title_ar=f"مقال {i}", slug=f"sibling-{i}", content_ar="نص",
+            status=Post.Status.PUBLISHED, published_at=timezone.now(),
+            category=base.category, author=base.author,
+        )
+        sibling.tags.set(tags)
+
+    url = f"{POSTS_URL}{base.slug}/"
+    add_sibling(0)
+    with CaptureQueriesContext(connection) as one:
+        first = api_client.get(url, **AR)
+    add_sibling(1)
+    add_sibling(2)
+    with CaptureQueriesContext(connection) as three:
+        second = api_client.get(url, **AR)
+    assert len(second.data["related_posts"]) > len(first.data["related_posts"])
+
+    # عدّ التصنيف الاحتياطي (post_count) يبقى استعلامًا لكل مقال — L5-007، proposal
+    def rows(ctx):
+        return [q for q in ctx.captured_queries if not q["sql"].startswith("SELECT COUNT(*)")]
+
+    assert len(rows(three)) == len(rows(one))

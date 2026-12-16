@@ -113,10 +113,22 @@ export interface ApiErrorPayload {
   errors: Record<string, string[]>;
 }
 
+/**
+ * لغة رسائل الاحتياط من لغة الصفحة: زائر الواجهة الإنجليزية كان يرى نصًا
+ * عربيًا. العربية تبقى الافتراض على الخادم أو حين لا تُعرف اللغة.
+ */
+function isEnglishPage(): boolean {
+  return (
+    typeof document !== 'undefined' &&
+    (document.documentElement.lang || '').toLowerCase().startsWith('en')
+  );
+}
+
 /** يستخرج شكل الخطأ الموحّد القادم من DRF. */
 export function toApiError(error: unknown): ApiErrorPayload {
+  const english = isEnglishPage();
   const fallback: ApiErrorPayload = {
-    detail: 'تعذّر إتمام العملية',
+    detail: english ? 'The operation could not be completed' : 'تعذّر إتمام العملية',
     code: 'error',
     errors: {},
   };
@@ -127,7 +139,13 @@ export function toApiError(error: unknown): ApiErrorPayload {
   // أثناء إعادة تشغيل الخدمة يردّ الوسيط صفحة HTML (502) بدل JSON —
   // نصّ خام هنا يعني أن الخادم نفسه غير متاح، لا خطأ من التطبيق.
   if (!data || typeof data === 'string') {
-    return { ...fallback, detail: 'تعذّر الاتصال بالخادم — حاول بعد لحظات', code: 'network_error' };
+    return {
+      ...fallback,
+      detail: english
+        ? "Couldn't reach the server — try again in a moment"
+        : 'تعذّر الاتصال بالخادم — حاول بعد لحظات',
+      code: 'network_error',
+    };
   }
 
   return {

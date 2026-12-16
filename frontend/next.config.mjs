@@ -86,9 +86,9 @@ const nextConfig = {
       // الشرطة المائلة تُعاد صراحةً: Next يجرّدها من المسار قبل إعادة الكتابة،
       // فيصل Django مسارًا ناقصًا ويردّ بتحويل 301 يكسر النداء.
       { source: '/api/:path*', destination: `${backendOrigin}/api/:path*/` },
-      // لوحة إدارة Django تُقدَّم على نفس الأصل في الإنتاج (خلف Nginx)
-      { source: '/admin', destination: `${backendOrigin}/admin/` },
-      { source: '/admin/:path*', destination: `${backendOrigin}/admin/:path*/` },
+      // لا إعادة كتابة لـ /admin (L1-008): لوحة Django بلا نماذج مسجّلة ولا قفل
+      // دخول، فكانت طريقًا عامًا لتخمين كلمات المرور يتجاوز قفل الـAPI. تبقى
+      // على منفذ Django الداخلي (127.0.0.1:8000) للطوارئ من داخل الخادم.
 
       // الملفات تُمرَّر كما هي — إضافة شرطة إليها تكسر أسماءها
       { source: '/media/:path*', destination: `${backendOrigin}/media/:path*` },

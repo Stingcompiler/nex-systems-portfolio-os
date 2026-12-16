@@ -100,3 +100,9 @@ class TrackLookupThrottle(ScopedThrottle):
     """البحث عن طلب بمفتاحين: يمنع تجربة أرقام مرجعية وبريد بالجملة."""
 
     scope = "track_lookup"
+
+
+class CommentReportThrottle(ScopedThrottle):
+    """بلاغات التعليقات مفتوحة للزوار؛ حد خاص بها لا يستهلك حصة النماذج (L1-014)."""
+
+    scope = "comment_report"

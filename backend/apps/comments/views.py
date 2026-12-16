@@ -21,6 +21,7 @@ from apps.core.audit import get_client_ip, get_user_agent
 from apps.core.mixins import AuditLogMixin
 from apps.core.pagination import LargePagination, StandardPagination
 from apps.core.permissions import HasDashboardPermission
+from apps.core.throttling import CommentReportThrottle
 
 
 class PublicCommentView(APIView):
@@ -112,6 +113,7 @@ class PublicCommentView(APIView):
 
 class CommentReportView(APIView):
     permission_classes = [AllowAny]
+    throttle_classes = [CommentReportThrottle]
     serializer_class = CommentReportSerializer
 
     @extend_schema(summary="الإبلاغ عن تعليق", request=CommentReportSerializer)

@@ -228,6 +228,7 @@ REST_FRAMEWORK = {
         "anon_write": "20/1h",
         "beacon": "20/1h",
         "track_lookup": "10/10m",
+        "comment_report": "10/1h",
     },
     "UNAUTHENTICATED_USER": "django.contrib.auth.models.AnonymousUser",
 }

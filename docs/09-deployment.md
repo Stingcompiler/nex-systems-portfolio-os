@@ -1,5 +1,9 @@
 # النشر على الإنتاج
 
+> **قديم:** هذا الملف يصف مسار Nginx/systemd ومسار Render، وكلاهما لم يعد مستخدمًا
+> (حُذفت ملفاتهما في L6-009 وL6-014). الإنتاج الحالي صورة Docker على VPS خلف Caddy:
+> [deploy/vps/README.md](../deploy/vps/README.md). يبقى الملف مرجعًا تاريخيًا.
+
 نشر تقليدي على VPS واحد (أو خدمتان على Render — انظر أدناه) — بلا Docker. المكوّنات: Nginx (عكسي + SSL) →
 Gunicorn (Django) + Node/npm (Next.js) + django-q2 (المهام)، وقاعدة بيانات
 PostgreSQL أو SQLite.

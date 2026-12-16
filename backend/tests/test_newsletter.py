@@ -169,6 +169,30 @@ def test_stale_pending_are_purged():
     assert Subscriber.objects.filter(email="recent@example.com").exists()
 
 
+def test_resubscriber_awaiting_confirmation_is_not_purged():
+    """L2-008: من ألغى قديمًا ثم عاد يُمنح مهلة التأكيد كاملة."""
+    old = Subscriber.objects.create(email="back@example.com",
+                                    status=Subscriber.Status.UNSUBSCRIBED)
+    Subscriber.objects.filter(pk=old.pk).update(created_at=timezone.now() - timedelta(days=200))
+    services.subscribe(email="back@example.com")
+    old.refresh_from_db()
+    assert old.status == Subscriber.Status.PENDING
+
+    assert services.purge_stale_pending() == 0
+    assert Subscriber.objects.filter(email="back@example.com").exists()
+
+
+def test_pending_whose_last_confirmation_is_old_is_purged():
+    s = Subscriber.objects.create(email="late@example.com")
+    s.issue_confirm_token()
+    s.save()
+    Subscriber.objects.filter(pk=s.pk).update(
+        created_at=timezone.now() - timedelta(days=30),
+        confirm_sent_at=timezone.now() - timedelta(days=8),
+    )
+    assert services.purge_stale_pending() == 1
+
+
 # --------------------------------------------------------------- الإلغاء والتفضيلات
 
 

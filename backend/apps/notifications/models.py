@@ -101,17 +101,56 @@ class Notification(TranslatableMixin, models.Model):
         return notification
 
     @classmethod
+    def shared_types_for(cls, user) -> set[str]:
+        """أنواع الإشعارات العامة التي يحق للمستخدم رؤيتها.
+
+        الإشعار العام يخص القسم الذي جاء منه: يراه من يملك صلاحية ذلك
+        القسم فقط (كما يفعل Web Push مع فريق إدارة العملاء). النوع الذي
+        لا قسم له (`system`) يراه كل فريق اللوحة.
+        """
+        if not (user and user.is_authenticated):
+            return set()
+        if user.is_superuser:
+            return set(cls.Type.values)
+        if not getattr(user, "is_dashboard_user", False):
+            return set()
+        return {
+            notification_type
+            for notification_type in cls.Type.values
+            if (permission := SHARED_TYPE_PERMISSIONS.get(notification_type)) is None
+            or user.has_perm(permission)
+        }
+
+    @classmethod
     def visible_to(cls, user):
-        """إشعارات المستخدم: الموجّهة إليه، والعامة إن كان من فريق اللوحة."""
+        """إشعارات المستخدم: الموجّهة إليه، والعامة الخاصة بأقسام دوره."""
         if not (user and user.is_authenticated):
             return cls.objects.none()
 
-        queryset = cls.objects.filter(recipient=user)
-        if user.is_superuser or getattr(user, "is_dashboard_user", False):
-            queryset = cls.objects.filter(
-                models.Q(recipient=user) | models.Q(recipient__isnull=True)
-            )
+        shared_types = cls.shared_types_for(user)
+        queryset = cls.objects.filter(
+            models.Q(recipient=user)
+            | models.Q(recipient__isnull=True, type__in=shared_types)
+        )
         return queryset.select_related("recipient")
+
+
+
+#: الصلاحية التي تحكم رؤية الإشعار العام من كل نوع — صلاحية القسم الذي
+#: يفتحه رابط الإشعار. `None` = كل فريق اللوحة.
+SHARED_TYPE_PERMISSIONS: dict[str, str | None] = {
+    Notification.Type.PROJECT_REQUEST: "crm.view_lead",
+    Notification.Type.CONTACT_MESSAGE: "crm.view_lead",
+    Notification.Type.FOLLOW_UP_DUE: "crm.view_followup",
+    Notification.Type.NEW_COMMENT: "comments.view_comment",
+    Notification.Type.COMMENT_REPLY: "comments.view_comment",
+    Notification.Type.COMMENT_REPORT: "comments.view_commentreport",
+    Notification.Type.NEW_SUBSCRIBER: "newsletter.view_subscriber",
+    Notification.Type.EMAIL_FAILED: "newsletter.view_campaign",
+    Notification.Type.NEW_MEMBER: "accounts.view_user",
+    Notification.Type.POST_IN_REVIEW: "blog.publish_post",
+    Notification.Type.SYSTEM: None,
+}
 
 
 class PushSubscription(models.Model):

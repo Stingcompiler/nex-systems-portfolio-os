@@ -21,6 +21,8 @@ interface NotificationItem {
   link: string;
   is_read: boolean;
   created_at: string;
+  /** الإشعار العام للفريق يحذفه المدير العام فقط */
+  can_delete: boolean;
 }
 
 // أرقام لاتينية كبقية اللوحة؛ أنواع TS لا تعرف numberingSystem هنا فيُمرَّر في وسم اللغة
@@ -96,6 +98,7 @@ export default function NotificationsPage() {
   const remove = useMutation({
     mutationFn: (id: number) => api.delete(`/notifications/${id}/`),
     onSuccess: invalidate,
+    onError: (error) => toast.error(toApiError(error).detail),
   });
 
   const { data: unread = 0 } = useQuery({
@@ -154,16 +157,20 @@ export default function NotificationsPage() {
               <Check className="size-4" aria-hidden="true" />
             </button>
           ) : null}
-          <span className="mx-0.5 h-5 w-px bg-border" aria-hidden="true" />
-          <button
-            type="button"
-            onClick={() => remove.mutate(item.id)}
-            aria-label="حذف الإشعار"
-            title="حذف"
-            className="rounded p-2 text-muted/70 hover:bg-surface-hover hover:text-danger"
-          >
-            <Trash2 className="size-4" aria-hidden="true" />
-          </button>
+          {item.can_delete ? (
+            <>
+              <span className="mx-0.5 h-5 w-px bg-border" aria-hidden="true" />
+              <button
+                type="button"
+                onClick={() => remove.mutate(item.id)}
+                aria-label="حذف الإشعار"
+                title="حذف"
+                className="rounded p-2 text-muted/70 hover:bg-surface-hover hover:text-danger"
+              >
+                <Trash2 className="size-4" aria-hidden="true" />
+              </button>
+            </>
+          ) : null}
         </div>
       </li>
     );

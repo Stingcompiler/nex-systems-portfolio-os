@@ -2,11 +2,13 @@ from django.utils import timezone
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import mixins, serializers, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core.pagination import LargePagination
+from apps.core.permissions import IsSuperAdmin
 from apps.notifications.models import Notification
 from apps.notifications.serializers import (
     MarkedSerializer,
@@ -35,6 +37,14 @@ class NotificationViewSet(
     def get_queryset(self):
         # الفلترة على مستوى الاستعلام — لا يمكن لأي مستخدم رؤية إشعارات غيره
         return Notification.visible_to(self.request.user)
+
+    def perform_destroy(self, instance):
+        # الإشعار العام واحد للفريق كله: حذفه يخفيه عن الجميع، فهو للمدير العام
+        if instance.recipient_id is None and not IsSuperAdmin().has_permission(
+            self.request, self
+        ):
+            raise PermissionDenied("حذف الإشعارات العامة متاح للمدير العام فقط")
+        instance.delete()
 
     @extend_schema(summary="عدد الإشعارات غير المقروءة", responses={200: UnreadCountSerializer})
     @action(detail=False, methods=["get"], url_path="unread-count")

@@ -84,7 +84,7 @@ python run.py dev
 
 الإنتاج الحالي: صورة Docker واحدة (`Dockerfile` و`start.sh`) على VPS خلف Caddy، تُبنى في GitHub Actions وتُنشر آليًا بعد نجاح الاختبارات مع كل دمج في `main`. الخطوات في [deploy/vps/README.md](deploy/vps/README.md).
 
-مسار Nginx وsystemd القديم في [deploy/README.md](deploy/README.md) لم يعد المعتمد، وقد لا يعمل كما هو (انظر L6-009 في `docs/review/REVIEW_REPORT.md`).
+مسار Nginx وsystemd القديم (بلا Docker) حُذف لأنه لم يعد يعمل (L6-009). نسخته باقية في تاريخ git قبل الالتزام الذي حذفه.
 
 ## التقنيات
 

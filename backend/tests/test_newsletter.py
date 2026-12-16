@@ -569,10 +569,11 @@ def test_unverified_account_subscribe_goes_through_email_confirmation(api_client
     assert s.user_id is None
 
 
-def test_subscriber_export_escapes_formulas(marketing_client):
-    """L1-011: الاسم القادم من نموذج عام لا يُنفَّذ صيغة في Excel."""
+def test_subscriber_export_has_one_bom_and_escapes_formulas(marketing_client):
+    """L3-009 وL1-011: BOM واحد، والاسم القادم من نموذج عام لا يُنفَّذ صيغة."""
     s = _active("x@example.com", "ar", ("articles",))
     s.name = "=cmd|' /C calc'!A0"
     s.save()
     text = marketing_client.get("/api/v1/subscribers/export/").content.decode("utf-8")
+    assert text.count("\ufeff") == 1 and text.startswith("\ufeff")
     assert "'=cmd" in text

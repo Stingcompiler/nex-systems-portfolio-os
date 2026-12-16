@@ -393,7 +393,8 @@ class SubscriberViewSet(
                 status=status.HTTP_403_FORBIDDEN,
             )
         subscribers = self.filter_queryset(self.get_queryset())
-        response = HttpResponse(content_type="text/csv; charset=utf-8-sig")
+        # utf-8 لا utf-8-sig: الأخير يضع BOM في بداية كل سطر (L3-009)
+        response = HttpResponse(content_type="text/csv; charset=utf-8")
         response["Content-Disposition"] = (
             f'attachment; filename="subscribers-{timezone.localdate()}.csv"'
         )

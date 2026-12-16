@@ -461,7 +461,9 @@ class LeadViewSet(CrmBaseViewSet):
             )
 
         leads = self.filter_queryset(self.get_queryset())
-        response = HttpResponse(content_type="text/csv; charset=utf-8-sig")
+        # charset utf-8 لا utf-8-sig: الأخير يرمّز كل write() منفصلًا فيضع BOM
+        # في بداية كل سطر لا الملف وحده (L3-009). الـ BOM الواحد يُكتب أدناه.
+        response = HttpResponse(content_type="text/csv; charset=utf-8")
         response["Content-Disposition"] = (
             f'attachment; filename="leads-{timezone.localdate()}.csv"'
         )

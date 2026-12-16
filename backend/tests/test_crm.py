@@ -368,8 +368,8 @@ def test_export_neutralises_spreadsheet_formulas_but_keeps_phones(api_client, se
                         phone="-5")
     _login(api_client, manager)
 
-    text = api_client.get(f"{LEADS_URL}export/").content.decode("utf-8").replace("\ufeff", "")
-    rows = list(csv.reader(io.StringIO(text)))
+    rows = list(csv.reader(io.StringIO(
+        api_client.get(f"{LEADS_URL}export/").content.decode("utf-8-sig"))))
     by_email = {row[2]: row for row in rows[1:]}
     assert by_email["f@example.com"][0] == "'=HYPERLINK(\"http://evil\",\"x\")"
     assert by_email["f@example.com"][1] == "'@SUM(A1)"
@@ -377,6 +377,19 @@ def test_export_neutralises_spreadsheet_formulas_but_keeps_phones(api_client, se
     assert by_email["g@example.com"][0] == "'-cmd"
     assert by_email["g@example.com"][1] == "شركة عادية"
     assert by_email["g@example.com"][3] == "-5"
+
+
+def test_export_has_a_single_bom_at_the_start(api_client, seeded, make_user):
+    """L3-009: BOM واحد كي يفتح Excel العربية، لا BOM في بداية كل سطر."""
+    manager = make_user(email="crm@example.com", role="crm_manager")
+    Lead.objects.create(name="عميل", email="a@example.com")
+    Lead.objects.create(name="آخر", email="b@example.com")
+    _login(api_client, manager)
+
+    text = api_client.get(f"{LEADS_URL}export/").content.decode("utf-8")
+    assert text.startswith("\ufeffالاسم,")
+    assert text.count("\ufeff") == 1
+    assert len(text.strip().splitlines()) == 3
 
 
 # --------------------------------------------------------------- التفاعلات

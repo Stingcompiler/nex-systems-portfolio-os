@@ -21,7 +21,7 @@ from apps.blog.serializers import (
 )
 from apps.core.audit import log_action
 from apps.core.models.system import AuditLog
-from apps.core.throttling import AnonWriteThrottle
+from apps.core.throttling import BeaconThrottle
 from apps.core.viewsets import PublicContentViewSet
 
 _LANG_PARAM = OpenApiParameter(
@@ -187,7 +187,7 @@ class PostViewBeaconView(APIView):
 
     permission_classes = [AllowAny]
     authentication_classes = []
-    throttle_classes = [AnonWriteThrottle]
+    throttle_classes = [BeaconThrottle]
     serializer_class = ViewBeaconSerializer
 
     @extend_schema(summary="تسجيل مشاهدة مقال", request=ViewBeaconSerializer,

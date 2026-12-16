@@ -20,7 +20,7 @@ from apps.analytics.utils import (
 )
 from apps.core.audit import get_client_ip, get_user_agent
 from apps.core.permissions import HasDashboardPermission
-from apps.core.throttling import AnonWriteThrottle
+from apps.core.throttling import BeaconThrottle
 
 
 class PageViewBeaconSerializer(serializers.Serializer):
@@ -39,7 +39,7 @@ class PageViewBeaconView(APIView):
 
     permission_classes = [AllowAny]
     authentication_classes = []
-    throttle_classes = [AnonWriteThrottle]
+    throttle_classes = [BeaconThrottle]
     serializer_class = PageViewBeaconSerializer
 
     @extend_schema(summary="تسجيل مشاهدة صفحة", request=PageViewBeaconSerializer,

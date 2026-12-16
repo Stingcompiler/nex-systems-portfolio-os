@@ -84,6 +84,18 @@ class AnonWriteThrottle(FlexibleRateMixin, AnonRateThrottle):
     scope = "anon_write"
 
 
+class BeaconThrottle(AnonWriteThrottle):
+    """إشارتا تسجيل الزيارة ومشاهدة المقال — عدّاد مستقل عن النماذج.
+
+    كانتا تتقاسمان عدّاد `anon_write` مع نماذج التواصل وطلب المشروع
+    والنشرة (المفتاح هو النطاق + IP)، والإشارة تُرسل مع كل تنقل: بعد
+    نحو 20 صفحة كان الزائر يُرفض بـ429 عند إرسال طلبه (L3-001). المعدل
+    نفسه (20 في الساعة) فلا يتغير ما يُسجَّل من الزيارات.
+    """
+
+    scope = "beacon"
+
+
 class TrackLookupThrottle(ScopedThrottle):
     """البحث عن طلب بمفتاحين: يمنع تجربة أرقام مرجعية وبريد بالجملة."""
 

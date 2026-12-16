@@ -23,7 +23,8 @@ interface NotificationItem {
   created_at: string;
 }
 
-const RELATIVE = new Intl.RelativeTimeFormat('ar', { numeric: 'auto', numberingSystem: 'latn' });
+// أرقام لاتينية كبقية اللوحة؛ أنواع TS لا تعرف numberingSystem هنا فيُمرَّر في وسم اللغة
+const RELATIVE = new Intl.RelativeTimeFormat('ar-u-nu-latn', { numeric: 'auto' });
 
 /** «قبل 7 أيام» و«أمس» بصيغها الصحيحة — النصوص الثابتة كانت تكتب «قبل 7 يوم». */
 function relativeTime(iso: string): string {

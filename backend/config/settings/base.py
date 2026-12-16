@@ -164,6 +164,9 @@ STATICFILES_DIRS = [d for d in [BASE_DIR / "static"] if d.exists()]
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
+# مرفقات CRM الخاصة (L1-002، apps/crm/storage.py). فارغ = MEDIA_ROOT/private:
+# على قرص الوسائط الدائم وتشمله النسخ الاحتياطية، و`serve_media` يرفض تقديمه.
+PRIVATE_MEDIA_ROOT = env("PRIVATE_MEDIA_ROOT", default="")
 # معالجة الصور (الأبعاد والمصغّرة وWebP) داخل طلب الرفع نفسه. الإنتاج
 # يعمل بحاوية واحدة بلا عامل qcluster، فالمعالجة الخلفية كانت لا تجري
 # أبدًا وتبقى كل صورة خامًا (شعار بحجم 1MB مثلًا). اضبطه False فقط حين

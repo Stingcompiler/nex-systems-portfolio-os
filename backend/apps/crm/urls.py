@@ -25,4 +25,13 @@ public_patterns = [
     path("track/<str:token>/", views.TrackDetailView.as_view(), name="track-detail"),
 ]
 
-urlpatterns = public_patterns + [path("", include(router.urls))]
+# التنزيل المحمي للمرفقات (L1-002) — قبل الـrouter حتى لا يلتقطه crm/attachments/<pk>/
+private_patterns = [
+    path(
+        "crm/attachments/<str:kind>/<int:pk>/download/",
+        views.AttachmentDownloadView.as_view(),
+        name="attachment-download",
+    ),
+]
+
+urlpatterns = public_patterns + private_patterns + [path("", include(router.urls))]

@@ -18,6 +18,7 @@ from apps.crm.enums import (
     RequestStatus,
     Timeline,
 )
+from apps.crm.storage import crm_attachment_path, private_storage, request_attachment_path
 
 
 def new_tracking_token() -> str:
@@ -236,7 +237,10 @@ class RequestAttachment(TimeStampedModel):
         ProjectRequest, verbose_name="الطلب",
         related_name="attachments", on_delete=models.CASCADE,
     )
-    file = models.FileField("الملف", upload_to="requests/%Y/%m/")
+    # خاص بأسماء عشوائية (L1-002): الاسم الأصلي في original_name
+    file = models.FileField(
+        "الملف", upload_to=request_attachment_path, storage=private_storage
+    )
     original_name = models.CharField("الاسم الأصلي", max_length=255, blank=True)
     size = models.PositiveIntegerField("الحجم", default=0)
     mime_type = models.CharField("نوع المحتوى", max_length=120, blank=True)
@@ -464,7 +468,10 @@ class CrmAttachment(TimeStampedModel):
     client = models.ForeignKey(
         Client, related_name="attachments", null=True, blank=True, on_delete=models.CASCADE
     )
-    file = models.FileField("الملف", upload_to="crm/%Y/%m/")
+    # خاص بأسماء عشوائية (L1-002): الاسم الأصلي في name
+    file = models.FileField(
+        "الملف", upload_to=crm_attachment_path, storage=private_storage
+    )
     name = models.CharField("الاسم", max_length=255, blank=True)
     uploaded_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, related_name="crm_attachments",

@@ -113,6 +113,23 @@ export default function RequestDetailPage() {
     onError: (caught) => toast.error(toApiError(caught).detail),
   });
 
+  // المرفقات خاصة (L1-002): file_url رابط API محمي لا ملف على /media، فيُطلب
+  // بعميل الـAPI (كوكي الجلسة + تجديدها عند انتهائها) ثم يُحفظ من Blob.
+  async function downloadAttachment(file: Attachment) {
+    try {
+      const url = new URL(file.file_url, window.location.origin).toString();
+      const response = await api.get(url, { responseType: 'blob' });
+      const objectUrl = URL.createObjectURL(response.data as Blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = file.original_name || 'attachment';
+      link.click();
+      URL.revokeObjectURL(objectUrl);
+    } catch (caught) {
+      toast.error(toApiError(caught).detail);
+    }
+  }
+
   const backLink = (
     <Link
       href="/dashboard/crm/requests"
@@ -250,14 +267,13 @@ export default function RequestDetailPage() {
                       <p className="truncate-line text-sm font-medium">{file.original_name}</p>
                       <p className="num text-xs text-muted">{formatBytes(file.size)}</p>
                     </div>
-                    <a
-                      href={file.file_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <button
+                      type="button"
+                      onClick={() => downloadAttachment(file)}
                       className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-sm hover:bg-surface-hover"
                     >
                       تحميل
-                    </a>
+                    </button>
                   </li>
                 ))}
               </ul>
